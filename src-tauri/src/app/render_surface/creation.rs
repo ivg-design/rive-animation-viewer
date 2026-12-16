@@ -84,6 +84,9 @@ pub(super) async fn create_render_surface(
     let builder = WebviewBuilder::new(&surface_label, webview_url)
         .focused(false)
         .background_throttling(WEBVIEW_BACKGROUND_THROTTLING);
+    #[cfg(target_os = "macos")]
+    let builder =
+        builder.initialization_script(crate::app::window::native_edit::initialization_script());
 
     // Stage offscreen rather than hidden: the native view stays compositor
     // visible so Rive and requestAnimationFrame can paint, while clipping

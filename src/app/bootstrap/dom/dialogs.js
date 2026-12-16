@@ -24,8 +24,7 @@ const APP_DIALOGS_HTML = `
         </div>
       </div>
       <p class="mcp-script-access-note" id="mcp-script-access-note">
-        Read-only MCP mode. Enable this to allow MCP clients to run JavaScript with <code>rav_eval</code>,
-        <code>rav_console_exec</code>, and <code>rav_apply_code</code>.
+        Script execution is off. Connected MCP clients can still read the console and replace draft code.
       </p>
       <div class="mcp-setup-port-row">
         <label class="mcp-setup-port-label" for="mcp-port-input">MCP Port</label>

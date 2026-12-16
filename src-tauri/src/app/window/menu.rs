@@ -2,7 +2,27 @@ use tauri::menu::{Menu, MenuItemBuilder, HELP_SUBMENU_ID};
 #[cfg(target_os = "macos")]
 use tauri::menu::{PredefinedMenuItem, Submenu, WINDOW_SUBMENU_ID};
 
-use crate::app::constants::{ABOUT_MENU_ID, ONLINE_DOCS_MENU_ID};
+use crate::app::constants::{ABOUT_MENU_ID, ONLINE_DOCS_MENU_ID, RAV_DOCS_URL};
+use tauri::{Emitter, Manager};
+
+pub fn handle_menu_event<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    event: tauri::menu::MenuEvent,
+) {
+    match event.id().as_ref() {
+        #[cfg(target_os = "macos")]
+        super::native_edit::SELECT_ALL_MENU_ID => super::native_edit::select_all(app),
+        ONLINE_DOCS_MENU_ID => {
+            let _ = super::controls::open_external_url(RAV_DOCS_URL.to_string());
+        }
+        ABOUT_MENU_ID => {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.emit("show-about", ());
+            }
+        }
+        _ => {}
+    }
+}
 
 /// Construct RAV's native application menu without coupling menu details to
 /// the application bootstrap lifecycle.
@@ -49,7 +69,8 @@ pub fn build_desktop_menu<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> tauri
                 &PredefinedMenuItem::cut(app, None)?,
                 &PredefinedMenuItem::copy(app, None)?,
                 &PredefinedMenuItem::paste(app, None)?,
-                &PredefinedMenuItem::select_all(app, None)?,
+                &MenuItemBuilder::with_id(super::native_edit::SELECT_ALL_MENU_ID, "Select All")
+                    .build(app)?,
             ],
         )?;
 

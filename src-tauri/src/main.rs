@@ -1,10 +1,7 @@
 // Prevents additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod app;
-use crate::app::constants::{
-    is_official_app_identifier, ABOUT_MENU_ID, DEFAULT_MCP_PORT, ISOLATED_DEV_MCP_PORT,
-    ONLINE_DOCS_MENU_ID, RAV_DOCS_URL,
-};
+use crate::app::constants::{is_official_app_identifier, DEFAULT_MCP_PORT, ISOLATED_DEV_MCP_PORT};
 use crate::app::install_counter::InstallCounterManager;
 use crate::app::mcp::bridge::{
     initialize_mcp_bridge, kill_spawned_mcp_bridge, refresh_mcp_client_launcher_if_present,
@@ -21,10 +18,9 @@ use crate::app::ui_overlay::UiOverlayManager;
 use crate::app::window::controls::apply_windows_corner_preference;
 #[cfg(target_os = "macos")]
 use crate::app::window::controls::hide_macos_traffic_lights;
-use crate::app::window::controls::open_external_url;
 use std::collections::VecDeque;
 use std::sync::Mutex;
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 fn main() {
     let opened_files = extract_opened_riv_file_args();
@@ -57,17 +53,7 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .on_menu_event(|app, event| match event.id().as_ref() {
-            ONLINE_DOCS_MENU_ID => {
-                let _ = open_external_url(RAV_DOCS_URL.to_string());
-            }
-            ABOUT_MENU_ID => {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.emit("show-about", ());
-                }
-            }
-            _ => {}
-        })
+        .on_menu_event(app::window::menu::handle_menu_event)
         .manage(OpenedFiles(Mutex::new(VecDeque::from(opened_files.clone()))))
         .manage(OperationalTrace::default())
         .manage(InstallCounterManager::default())
@@ -120,6 +106,11 @@ fn main() {
                 })?;
             let mut main_window_builder =
                 tauri::WebviewWindowBuilder::from_config(app.handle(), &main_window_config)?;
+            #[cfg(target_os = "macos")]
+            {
+                main_window_builder = main_window_builder
+                    .initialization_script(app::window::native_edit::initialization_script());
+            }
             if updater_acceptance_enabled {
                 // Keep updater acceptance out of RAV's persistent WebKit profile.
                 main_window_builder = main_window_builder

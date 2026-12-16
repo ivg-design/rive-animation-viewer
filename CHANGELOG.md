@@ -2,6 +2,76 @@
 
 All notable released changes to this project are documented in this file.
 
+## [2.5.10] - 2026-12-10
+
+### Security
+
+- **Local MCP access** — The native and Node bridges reject unapproved browser
+  origins. The native bridge accepts the MCP client role only from the native
+  stdio client. MCP Setup now describes the editor and console access available
+  with Script Access off.
+
+### Changed
+
+- **File inspection and analysis** — The bundled parser 2.5.17 and rfa 0.3.1 read the
+  Web 2.59.0 file-format 7.6 boundary. Reports retain stable object and resource
+  IDs, authored format flags, deferred nested-artboard metadata, language tags,
+  text decorations, component references, and paint inkbleed values. The updated
+  engine also retains existing image/artboard paints, masks, font references,
+  listeners, converters, and script/module inspection data.
+- **Offline standalone export** — Embed the selected runtime’s matching primary
+  and fallback WASM together, so architecture fallback stays inside the saved
+  file and an incomplete runtime download cannot produce an offline export.
+- **Font usage in analysis reports** — Static and keyed-font references now
+  participate in asset usage, avoiding unused-font recommendations for fonts
+  that authored text runs actually reference. Native and browser inspections
+  also retain whole-number keyframe positions consistently in analysis reports.
+- **Runtime compatibility** — Canvas and WebGL2 2.59.0 use the exact untagged
+  C++ revision `d3761b102225`. Latest (auto), explicit and per-file pins, the
+  2.39.2 discovery fallback, and 2.34.0 scripting floor retain their selection
+  policy. Threaded WebGL2 and WebGPU are separate packages or host modes.
+- **MCP mouse buttons** — Live pointer commands and scheduled recording
+  interactions accept a DOM mouse `button` value for primary, middle, or
+  secondary dispatch. The held-button bitmask remains a separate option.
+- **macOS Select All** — Preserve Command+A in the focused Rive text field
+  without losing selection in ordinary text inputs, editable content, or the
+  script editor. Edit retains Select All without a shortcut glyph; Command+A
+  continues to work through the focused WebView's trusted keyboard path.
+- **Fixed canvas origin** — Oversized Fixed canvases open at their authored
+  top-left in desktop playback and standalone HTML. Smaller canvases retain
+  their centered placement.
+- **Renderer compatibility notes** — Document the measured Canvas2D boundary
+  for alpha/inverted layer masks and nonzero authored additiveness; WebGL2
+  renders those fixtures. Ordinary additive blend modes are a separate feature.
+- **Website dependency maintenance** — Next.js and its ESLint configuration
+  move to 16.5.1, Sharp to 0.35.5, with compatible transitive fixes.
+- **Development dependency maintenance** — Vite moves to 7.3.7. Vitest,
+  its UI, and V8 coverage move together from the 3.x line to patched 4.1.12;
+  constructor test doubles now use real constructable functions with the
+  existing assertions preserved. These packages are development tools, not
+  installed-app runtime dependencies.
+
+
+### Fixed
+
+- **Desktop loading** — Keep the canvas visible and show a brief switching
+  state in Properties while the new file, artboard, playback, or ViewModel takes over.
+- **Fixed canvas dimensions** — Settings restores the saved size after invalid
+  input. Numeric edits reach the viewer only after a valid commit.
+
+### Known limits
+
+- **Canvas2D renderer differences** — Five fixture checks differ for alpha/inverted
+  layer masks and intermediate authored additive amounts. Canvas2D preserves
+  opacity in the signed color fixture but does not apply nonidentity renderer
+  color. WebGL2 passed these checks in the browser.
+- **Signed scripted transitions** — Both Web 2.59.0 renderers passed the signed
+  two-child Transition checks. WebGL2 also passed the half-opacity color draw
+  over an opaque background in direct and shared WebGL2 contexts.
+- **Regular text selection** — The selected standard Web packages expose no
+  public regular-text selection controller. This is separate from editing an
+  authored TextInput.
+
 ## [2.5.9] - 2026-10-01
 
 ### Added

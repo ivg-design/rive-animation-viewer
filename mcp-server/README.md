@@ -13,9 +13,9 @@ form.
 MCP Client <--(stdio)--> MCP Server <--(WebSocket :9274)--> RAV Frontend
 ```
 
-The MCP server runs a local WebSocket server on port 9274. When RAV starts, its
-frontend automatically connects to this WebSocket. Commands from Claude flow
-through the MCP server to the running app and back.
+The JS MCP server listens on IPv4 loopback, port 9274 by default. When RAV
+starts, its frontend connects to the WebSocket. The MCP client sends commands
+over stdio, and the server forwards them to the connected app.
 
 ## Recommended End-User Setup
 
@@ -39,7 +39,7 @@ args = ["--stdio-only", "--port", "9274"]
 
 ## JS Reference Server Setup
 
-### 1. Install dependencies
+### 1. Install dependencies with Node.js 22.13 or later
 
 ```bash
 cd mcp-server
@@ -64,8 +64,11 @@ Or add manually as a stdio server:
 
 ### 3. Start RAV
 
-Launch the Rive Animation Viewer (desktop app or `npm start` for web). The MCP
-bridge in the frontend will auto-connect to the WebSocket server.
+Start the MCP client so it launches the JS server before you open the desktop
+app. Use the same port in MCP Setup and the JS server.
+For browser development, set `RAV_MCP_PORT=9278` in the JS server's launch
+environment and run `npm start` from the repository root. The built-in preview
+connects to the isolated development port automatically.
 
 ### 4. Use from Claude Code
 
@@ -115,7 +118,7 @@ Media tools require the desktop app and verified encoders. See [media export](..
 | `rav_export_media` | Export a timeline, segment, or still as an asynchronous job |
 | `rav_record_start` / `rav_record_stop` | Start live state-machine recording or finalize it |
 | `rav_media_status` / `rav_media_cancel` | Inspect a job or cancel it without publishing partial output |
-| `rav_step_frames` / `rav_pointer` | Explicit frame advancement and normalized canvas mouse interactions |
+| `rav_step_frames` / `rav_pointer` | Explicit frame advancement and normalized canvas mouse interactions. Use `button: 0` (primary), `1` (middle), or `2` (secondary) and optionally the held `buttons` bitmask. |
 | `rav_open_isolated_playback` | Open the current animation in an ordinary isolated diagnostic WebView |
 | `rav_export_demo` | Export standalone HTML demo |
 | `rav_export_demo_visual` | Drive the visible export dialog with exact control selection, package source, snippet mode, and output path |
@@ -146,7 +149,7 @@ Media tools require the desktop app and verified encoders. See [media export](..
 - The **Snippet & Export Controls** dialog lets a human user choose which accessors appear in snippets and which current values are restored by standalone exports. If untouched, RAV defaults to the changed-control set.
 - `rav_toggle_instantiation_controls_dialog` is the MCP hook for opening that dialog when a human needs to curate the export.
 - Exported demos now embed both snippet forms, default the copy button to CDN, and expose a **Copy Instantiation Code** button in the demo toolbar.
-- If `Script Access` is disabled in the MCP dialog, `rav_eval`, `rav_console_exec`, and `rav_apply_code` are rejected while read-only control tools remain available.
+- `rav_eval`, `rav_console_exec`, and `rav_apply_code` require `Script Access`. Connected local clients can read the console and read or replace the editor draft with this setting off.
 
 ## Activation
 
@@ -174,11 +177,24 @@ key issued outside the app.
 |---------------------|---------|-------------|
 | `RAV_MCP_PORT` | `9274` | WebSocket bridge port |
 
-The isolated `2.5.4 DEV` app reserves port `9278` and ignores a stored
-production-port value, so it can run beside the production app without sharing
-its bridge. If a localhost browser preview also connects to `9278`, the bridge
-keeps the packaged desktop app authoritative; legacy clients remain compatible,
-and stale replies from a non-selected preview cannot satisfy an MCP request.
+The JS WebSocket listener requires a single `Host` header matching
+`127.0.0.1:<port>` or `localhost:<port>` and a single allowed `Origin` header.
+Packaged WebViews use `tauri://localhost`, `http://tauri.localhost`, or
+`https://tauri.localhost`. The isolated bridge on port `9278` also allows the
+repo's HTTP preview origins at `localhost` or `127.0.0.1` on port `1420`
+or `1421`.
+
+RAV sends its app hello before the bridge routes commands. A packaged desktop
+app takes precedence over a development preview on port `9278`. An app using
+the older hello without an app kind is accepted from a packaged origin with
+lower priority than an explicitly identified packaged desktop. Pending commands
+fail if the active app is replaced or disconnected.
+
+These checks restrict access from browser pages. The JS server still relies on
+the local machine and its processes being trusted.
+
+Run `node --test test/bridge.mjs` from this directory to verify the JS
+listener. The test suite binds an ephemeral loopback port and port `9278`.
 
 ## Troubleshooting
 
@@ -186,8 +202,8 @@ and stale replies from a non-selected preview cannot satisfy an MCP request.
 Check the browser console for `[rav-mcp-bridge]` messages.
 
 **Bridge not connecting** - Verify the MCP server is running on the configured
-port from the MCP Setup dialog. The bridge starts automatically with the app
-and keeps retrying until a client attaches.
+port from the MCP Setup dialog. If the bundled sidecar already owns that port,
+close RAV and start the JS server before reopening the app.
 
 **RAV 2.4.1 says the sidecar is not beside the app executable (macOS)** - The
 signed sidecar is present at

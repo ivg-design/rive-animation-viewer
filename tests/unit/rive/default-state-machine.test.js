@@ -16,14 +16,14 @@ describe('rive/default-state-machine', () => {
         const cleanup = vi.fn();
         const init = vi.fn();
         const runtime = {
-            RiveFile: vi.fn(() => ({
+            RiveFile: vi.fn(function () { return {
                 artboardByName: vi.fn(() => ({
                     stateMachineByIndex: vi.fn(() => ({ name: 'MainSM' })),
                     stateMachineCount: vi.fn(() => 1),
                 })),
                 cleanup,
                 init,
-            })),
+            }; }),
         };
 
         const name = await detectDefaultStateMachineFromRiveFile(runtime, {
@@ -43,7 +43,7 @@ describe('rive/default-state-machine', () => {
             stateMachineNames: ['FallbackSM'],
         }));
         const runtime = {
-            RiveFile: vi.fn((config) => {
+            RiveFile: vi.fn(function (config) {
                 expect(config.buffer).toBeInstanceOf(ArrayBuffer);
                 return {
                     artboardByIndex,
@@ -68,7 +68,7 @@ describe('rive/default-state-machine', () => {
         let onLoad = null;
         const cleanup = vi.fn();
         const runtime = {
-            Rive: vi.fn((config) => {
+            Rive: vi.fn(function (config) {
                 onLoad = config.onLoad;
                 return {
                     cleanup,
@@ -99,14 +99,14 @@ describe('rive/default-state-machine', () => {
         const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
         let onLoadError = null;
         const runtime = {
-            Rive: vi.fn((config) => {
+            Rive: vi.fn(function (config) {
                 onLoadError = config.onLoadError;
                 return {
                     cleanup: vi.fn(),
                     stateMachineNames: [],
                 };
             }),
-            RiveFile: vi.fn(() => {
+            RiveFile: vi.fn(function () {
                 throw new Error('bad rive file');
             }),
         };
@@ -130,7 +130,7 @@ describe('rive/default-state-machine', () => {
     it('returns null when probe construction throws', async () => {
         const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
         const runtime = {
-            Rive: vi.fn(() => {
+            Rive: vi.fn(function () {
                 throw new Error('construction failed');
             }),
         };
@@ -145,14 +145,14 @@ describe('rive/default-state-machine', () => {
     it('uses the file API result without probing when a default state machine is found', async () => {
         const runtime = {
             Rive: vi.fn(),
-            RiveFile: vi.fn(() => ({
+            RiveFile: vi.fn(function () { return {
                 cleanup: vi.fn(),
                 defaultArtboard: vi.fn(() => ({
                     stateMachineByIndex: vi.fn(() => ({ name: 'FileFirstSM' })),
                     stateMachineCount: vi.fn(() => 1),
                 })),
                 init: vi.fn(),
-            })),
+            }; }),
         };
 
         await expect(detectDefaultStateMachineName(runtime, {
@@ -182,7 +182,7 @@ describe('rive/default-state-machine', () => {
         });
         const runtime = {
             Rive: vi.fn(),
-            RiveFile: vi.fn(() => ({ init: vi.fn(), cleanup, getInstance })),
+            RiveFile: vi.fn(function () { return { init: vi.fn(), cleanup, getInstance }; }),
         };
 
         await expect(detectDefaultStateMachineName(runtime, {
@@ -205,11 +205,11 @@ describe('rive/default-state-machine', () => {
             stateMachineByIndex: vi.fn(),
         };
         const runtime = {
-            RiveFile: vi.fn(() => ({
+            RiveFile: vi.fn(function () { return {
                 init: vi.fn(),
                 cleanup: vi.fn(() => lifecycle.push('file-cleanup')),
                 getInstance: vi.fn(() => ({ defaultArtboard: () => artboard })),
-            })),
+            }; }),
         };
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         try {
@@ -223,8 +223,8 @@ describe('rive/default-state-machine', () => {
     it('retains the old probe fallback when the RiveFile wrapper cannot expose an artboard', async () => {
         let onLoad;
         const runtime = {
-            RiveFile: vi.fn(() => ({ init: vi.fn(), cleanup: vi.fn() })),
-            Rive: vi.fn((config) => {
+            RiveFile: vi.fn(function () { return { init: vi.fn(), cleanup: vi.fn() }; }),
+            Rive: vi.fn(function (config) {
                 onLoad = config.onLoad;
                 return { stateMachineNames: ['OldRuntimeSM'], cleanup: vi.fn() };
             }),

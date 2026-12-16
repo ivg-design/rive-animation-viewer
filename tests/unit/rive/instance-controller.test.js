@@ -51,7 +51,7 @@ describe('rive/instance-controller', () => {
                     Object.assign(this, config);
                 }
             },
-            Rive: vi.fn((config) => {
+            Rive: vi.fn(function (config) {
                 capturedConfig = config;
                 instance = {
                     cleanup: vi.fn(),
@@ -227,7 +227,7 @@ describe('rive/instance-controller', () => {
             Alignment: { Center: Symbol('Center') },
             Fit: { Contain: Symbol('Contain') },
             Layout: class Layout { constructor(props) { Object.assign(this, props); } },
-            Rive: vi.fn((nextConfig) => {
+            Rive: vi.fn(function (nextConfig) {
                 config = nextConfig;
                 instance = {
                     bindViewModelInstance: vi.fn(() => restoreOrder.push('bind')),
@@ -282,7 +282,7 @@ describe('rive/instance-controller', () => {
                         Object.assign(this, config);
                     }
                 },
-                Rive: vi.fn((config) => {
+                Rive: vi.fn(function (config) {
                     capturedConfig = config;
                     return {
                         cleanup: vi.fn(() => cleanupOrder.push('rive-cleanup')),
@@ -337,12 +337,12 @@ describe('rive/instance-controller', () => {
         expect(controller.getRiveInstance()).toBeNull();
     });
 
-    it('honors explicit fixed canvas sizing from shared state', async () => {
+    it('honors fixed canvas sizing and clears displaced overflow to the authored origin', async () => {
         const elements = createElements();
         Object.defineProperty(elements.canvasContainer, 'clientWidth', { configurable: true, value: 640 });
         Object.defineProperty(elements.canvasContainer, 'clientHeight', { configurable: true, value: 360 });
-        Object.defineProperty(elements.canvasContainer, 'scrollLeft', { configurable: true, writable: true, value: 0 });
-        Object.defineProperty(elements.canvasContainer, 'scrollTop', { configurable: true, writable: true, value: 0 });
+        Object.defineProperty(elements.canvasContainer, 'scrollLeft', { configurable: true, writable: true, value: 200 });
+        Object.defineProperty(elements.canvasContainer, 'scrollTop', { configurable: true, writable: true, value: 100 });
         const originalRequestAnimationFrame = window.requestAnimationFrame;
         window.requestAnimationFrame = (callback) => {
             callback();
@@ -360,7 +360,7 @@ describe('rive/instance-controller', () => {
                                 Object.assign(this, config);
                             }
                         },
-                        Rive: vi.fn((config) => {
+                        Rive: vi.fn(function (config) {
                             capturedConfig = config;
                             return {
                                 cleanup: vi.fn(),
@@ -407,8 +407,8 @@ describe('rive/instance-controller', () => {
             expect(canvas.style.height).toBe('1080px');
             expect(elements.canvasContainer.classList.contains('canvas-container-fixed-size')).toBe(true);
             expect(canvas.classList.contains('rive-canvas-fixed-size')).toBe(true);
-            expect(elements.canvasContainer.scrollLeft).toBe(640);
-            expect(elements.canvasContainer.scrollTop).toBe(360);
+            expect(elements.canvasContainer.scrollLeft).toBe(0);
+            expect(elements.canvasContainer.scrollTop).toBe(0);
         } finally {
             window.requestAnimationFrame = originalRequestAnimationFrame;
         }
@@ -435,7 +435,7 @@ describe('rive/instance-controller', () => {
                                 Object.assign(this, config);
                             }
                         },
-                        Rive: vi.fn((config) => {
+                        Rive: vi.fn(function (config) {
                             capturedConfig = config;
                             return {
                                 cleanup: vi.fn(),
@@ -514,7 +514,7 @@ describe('rive/instance-controller', () => {
                             Object.assign(this, config);
                         }
                     },
-                    Rive: vi.fn((config) => {
+                    Rive: vi.fn(function (config) {
                         capturedConfig = config;
                         return {
                             cleanup: vi.fn(),
@@ -584,7 +584,9 @@ describe('rive/instance-controller', () => {
         const first = controller.loadRiveAnimation('blob:first', 'first.riv', {
             onLoaded: firstLoaded,
             onLoadError: firstError,
+            waitForActivation: true,
         });
+        const firstRejected = expect(first).rejects.toThrow('Animation load superseded.');
         await vi.waitFor(() => expect(activateAuthoritativeSurface).toHaveBeenCalledTimes(1));
         const second = controller.loadRiveAnimation('blob:second', 'second.riv', {
             forceAutoplay: true,
@@ -593,12 +595,12 @@ describe('rive/instance-controller', () => {
         await second;
         expect(firstError).toHaveBeenCalledWith(expect.objectContaining({ message: 'Animation load superseded.' }));
         settleFirstActivation(false);
-        await first;
+        await firstRejected;
         await Promise.resolve();
         expect(firstLoaded).not.toHaveBeenCalled();
         expect(secondLoaded).toHaveBeenCalledOnce();
-        expect(activateAuthoritativeSurface).toHaveBeenNthCalledWith(1, { autoplay: false });
-        expect(activateAuthoritativeSurface).toHaveBeenNthCalledWith(2, { autoplay: true });
+        expect(activateAuthoritativeSurface).toHaveBeenNthCalledWith(1, expect.objectContaining({ autoplay: false }));
+        expect(activateAuthoritativeSurface).toHaveBeenNthCalledWith(2, expect.objectContaining({ autoplay: true }));
         expect(runtimeAsset.Rive).not.toHaveBeenCalled();
         expect(controller.getRiveInstance()).toBeNull();
         expect(window.riveInst).toBeNull();
@@ -613,7 +615,8 @@ describe('rive/instance-controller', () => {
         const elements = createElements();
         const runtimeAsset = { Rive: vi.fn(), text: 'runtime source', version: '2.42.0' };
         const userAssetLoader = vi.fn(() => true);
-        const populateArtboardSwitcher = vi.fn();
+        const completeArtboardPresentation = vi.fn();
+        const cancelArtboardPresentation = vi.fn();
         const activateAuthoritativeSurface = vi.fn().mockResolvedValue(false);
         const controller = createRiveInstanceController({
             callbacks: {
@@ -621,7 +624,8 @@ describe('rive/instance-controller', () => {
                 detectDefaultStateMachineName: vi.fn().mockResolvedValue(null),
                 ensureRuntime: vi.fn().mockResolvedValue(runtimeAsset),
                 inspectFile: vi.fn().mockResolvedValue({ artboards: [{ isDefault: true, name: 'Main' }] }),
-                populateArtboardSwitcher,
+                completeArtboardPresentation,
+                cancelArtboardPresentation,
                 resetVmInputControls: vi.fn(),
             },
             elements,
@@ -637,6 +641,7 @@ describe('rive/instance-controller', () => {
         expect(userAssetLoader).not.toHaveBeenCalled();
         expect(runtimeAsset.Rive).not.toHaveBeenCalled();
         expect(controller.getRiveInstance()).toBeNull();
-        expect(populateArtboardSwitcher).toHaveBeenCalled();
+        expect(completeArtboardPresentation).not.toHaveBeenCalled();
+        expect(cancelArtboardPresentation).toHaveBeenCalledOnce();
     });
 });

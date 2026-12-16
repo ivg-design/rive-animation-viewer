@@ -40,6 +40,21 @@ const renderSurfaceLoadDiagnosticsSource = readTemplateSource('vm/image/load-dia
 const renderSurfaceLifecycleSource = readTemplateSource('core/bridge/render-surface-lifecycle.js');
 const overlayStyles = readFileSync(path.resolve(process.cwd(), 'src-tauri/src/demo-template/css/overlays.css'), 'utf8');
 
+describe('standalone fixed-canvas viewport origin', () => {
+    it('clears stale overflow offsets instead of hiding authored top-left content', () => {
+        const source = bootstrapSource.slice(
+            bootstrapSource.indexOf('function scheduleCanvasViewportAlignment('),
+            bootstrapSource.indexOf('function handleResize()'),
+        );
+        const align = new Function('window', `${source}; return scheduleCanvasViewportAlignment;`)(
+            { requestAnimationFrame: callback => callback() },
+        );
+        const container = { scrollLeft: 350, scrollTop: 150 };
+        align(container);
+        expect(container).toEqual({ scrollLeft: 0, scrollTop: 0 });
+    });
+});
+
 describe('render surface pointer relay', () => {
     it('reports passive pointerdown without consuming the Rive interaction', () => {
         expect(renderSurfaceBridgeSource).toContain("emitToMain('render-surface:pointerdown'");

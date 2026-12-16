@@ -14,3 +14,9 @@ Core pages:
 - https://forge.mograph.life/apps/rav
 - https://forge.mograph.life/apps/rav/docs
 - https://forge.mograph.life/apps/rav/changelog
+
+The source compatibility target is Canvas and WebGL2 2.59.0, C++ commit d3761b102225 (untagged), file format 7.6. Standalone HTML embeds matching primary and wrapper-supported fallback WASM; threaded WebGL2, WebGPU, and the C++ canary use separate host modes. Public download availability comes from GitHub Releases.
+
+WebGL2 passes the mask and authored additiveness checks. In Canvas2D, five fixture checks differ for alpha/inverted masks and intermediate authored additive amounts.
+
+In signed Web 2.59.0 browser tests, both renderers passed the scripted Transition blend. WebGL2 passed green modulation and opaque-background compositing at half opacity in direct and shared contexts. Canvas2D preserved opacity but did not apply nonidentity renderer color on the fixture.

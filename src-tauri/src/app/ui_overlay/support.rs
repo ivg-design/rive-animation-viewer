@@ -12,6 +12,11 @@ const UI_OVERLAY_DOCUMENT: &str = "overlay.html";
 
 pub(super) fn overlay_webview_builder(label: &str, bootstrap: &str) -> WebviewBuilder<tauri::Wry> {
     let init_script = format!("window.__RAV_UI_OVERLAY_BOOTSTRAP__ = Object.freeze({bootstrap});");
+    #[cfg(target_os = "macos")]
+    let init_script = format!(
+        "{init_script}\n{}",
+        crate::app::window::native_edit::initialization_script()
+    );
     WebviewBuilder::new(label, WebviewUrl::App(UI_OVERLAY_DOCUMENT.into()))
         .focused(false)
         .background_throttling(WEBVIEW_BACKGROUND_THROTTLING)

@@ -66,6 +66,21 @@ export function populateArtboardSwitcherUi({
     return { defaultArtboardName, fileContentsCache };
 }
 
+export function getPlaybackOptions(fileContents, artboardName) {
+    const artboard = fileContents?.artboards?.find((entry) => entry?.name === artboardName);
+    if (!artboard) return null;
+    return [
+        ...(artboard.stateMachines || []).map((entry) => {
+            const name = typeof entry === 'string' ? entry : entry.name;
+            return { value: `sm:${name}`, label: name };
+        }),
+        ...(artboard.animations || []).map((entry) => {
+            const name = typeof entry === 'string' ? entry : entry.name;
+            return { value: `anim:${name}`, label: name };
+        }),
+    ];
+}
+
 export function populatePlaybackSelectUi({
     currentArtboardName,
     currentPlaybackName,
@@ -81,25 +96,8 @@ export function populatePlaybackSelectUi({
     }
 
     const selectedArtboardName = elements.artboardSelect?.value || currentArtboardName;
-    const artboards = fileContentsCache?.artboards || [];
-    const artboard = artboards.find((entry) => {
-        const name = typeof entry === 'string' ? entry : entry.name;
-        return name === selectedArtboardName;
-    });
-    if (!artboard || typeof artboard === 'string') {
-        return { defaultPlaybackKey };
-    }
-
-    const options = [];
-    (artboard.stateMachines || []).forEach((stateMachine) => {
-        const name = typeof stateMachine === 'string' ? stateMachine : stateMachine.name;
-        options.push({ value: `sm:${name}`, label: name });
-    });
-
-    (artboard.animations || []).forEach((animation) => {
-        const name = typeof animation === 'string' ? animation : animation.name;
-        options.push({ value: `anim:${name}`, label: name });
-    });
+    const options = getPlaybackOptions(fileContentsCache, selectedArtboardName);
+    if (!options) return { defaultPlaybackKey };
     const currentKey = currentPlaybackName
         ? (currentPlaybackType === 'animation'
             ? `anim:${currentPlaybackName}`

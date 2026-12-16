@@ -112,7 +112,7 @@ describe('bounded UI overlay', () => {
         }));
     });
 
-    it('keeps committed canvas dimensions separate from a valid uncommitted draft', () => {
+    it('sends committed canvas dimensions to the overlay', () => {
         const elements = createElements();
         elements.canvasSizeWidthInput.value = '1925';
         const state = captureSettingsOverlayState(elements, {
@@ -122,8 +122,9 @@ describe('bounded UI overlay', () => {
         });
         expect(state.canvas.sizing).toEqual(expect.objectContaining({
             width: 1280,
-            widthDraft: '1925',
+            height: 720,
         }));
+        expect(state.canvas.sizing).not.toHaveProperty('widthDraft');
     });
 
     it('routes overlay intents through the original Settings controls', () => {
@@ -145,11 +146,12 @@ describe('bounded UI overlay', () => {
         elements.canvasSizeWidthInput.addEventListener('change', change);
 
         expect(applySettingsOverlayAction({ action: 'canvas-width', value: '19250' }, elements)).toBe(false);
+        expect(applySettingsOverlayAction({ action: 'canvas-width-draft', value: '1925' }, elements)).toBe(false);
         expect(elements.canvasSizeWidthInput.value).toBe('800');
         expect(change).not.toHaveBeenCalled();
     });
 
-    it('preserves runtime and fixed-size drafts when Settings state is recaptured', () => {
+    it('preserves the runtime draft and fixed mode when Settings state is recaptured', () => {
         const elements = createElements();
         elements.runtimeVersionCustomInput.value = '2.40.1-custom';
         elements.canvasSizeWidthInput.value = '1024draft';
@@ -160,11 +162,9 @@ describe('bounded UI overlay', () => {
         const state = captureSettingsOverlayState(elements);
 
         expect(state.runtime.customValue).toBe('2.40.1-custom');
-        expect(state.canvas.sizing).toEqual(expect.objectContaining({
-            heightDraft: '768draft',
-            mode: 'fixed',
-            widthDraft: '1024draft',
-        }));
+        expect(state.canvas.sizing.mode).toBe('fixed');
+        expect(state.canvas.sizing).not.toHaveProperty('widthDraft');
+        expect(state.canvas.sizing).not.toHaveProperty('heightDraft');
     });
 
     it('measures an exact bounded rectangle anchored to the Settings button', () => {

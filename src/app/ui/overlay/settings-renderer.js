@@ -17,6 +17,7 @@ export function createSettingsOverlayRenderer({
     windowRef = globalThis.window,
 } = {}) {
     const element = (id) => documentRef?.getElementById?.(id);
+    const pendingDimensions = new WeakMap();
     let settingsOverflowFrame = 0;
 
     function scheduleOverflowSync() {
@@ -30,6 +31,17 @@ export function createSettingsOverlayRenderer({
                 body.scrollHeight > body.clientHeight + 2,
             );
         }) || 0;
+    }
+
+    function renderDimension(id, value, fixed) {
+        const input = element(id);
+        if (!input) return;
+        const committedValue = String(value);
+        input.dataset.lastCommittedValue = committedValue;
+        if (documentRef.activeElement !== input) {
+            input.value = pendingDimensions.get(input)?.value ?? committedValue;
+        }
+        input.disabled = !fixed;
     }
 
     function render(state = {}) {
@@ -75,18 +87,8 @@ export function createSettingsOverlayRenderer({
         const fixed = sizing.mode === 'fixed';
         setPressed(element('canvas-size-auto-btn'), !fixed);
         setPressed(element('canvas-size-fixed-btn'), fixed);
-        const widthInput = element('canvas-size-width-input');
-        const heightInput = element('canvas-size-height-input');
-        if (widthInput) {
-            if (documentRef.activeElement !== widthInput) widthInput.value = String(sizing.widthDraft ?? sizing.width ?? 1280);
-            widthInput.dataset.lastCommittedValue = String(sizing.width ?? 1280);
-            widthInput.disabled = !fixed;
-        }
-        if (heightInput) {
-            if (documentRef.activeElement !== heightInput) heightInput.value = String(sizing.heightDraft ?? sizing.height ?? 720);
-            heightInput.dataset.lastCommittedValue = String(sizing.height ?? 720);
-            heightInput.disabled = !fixed;
-        }
+        renderDimension('canvas-size-width-input', sizing.width ?? 1280, fixed);
+        renderDimension('canvas-size-height-input', sizing.height ?? 720, fixed);
         const lockButton = element('canvas-size-lock-btn');
         if (lockButton) lockButton.disabled = !fixed;
         setPressed(lockButton, sizing.lockAspectRatio);
@@ -136,44 +138,53 @@ export function createSettingsOverlayRenderer({
 
     function bindDimensionInput(id, action) {
         const input = element(id);
+        if (!input) return;
+        const isValid = (options) => !input.validity.badInput && isValidCanvasDimensionInput(input.value, options);
         const clearValidation = () => {
-            input?.removeAttribute('aria-invalid');
-            input?.setCustomValidity?.('');
-            input?.removeAttribute('title');
+            input.removeAttribute('aria-invalid');
+            input.setCustomValidity('');
+            input.removeAttribute('title');
         };
         const reject = () => {
-            input?.setAttribute('aria-invalid', 'true');
-            input?.setCustomValidity?.('Use a whole number from 1 to 8192 pixels.');
-            input?.setAttribute('title', 'Use a whole number from 1 to 8192 pixels.');
+            input.setAttribute('aria-invalid', 'true');
+            input.setCustomValidity('Use a whole number from 1 to 8192 pixels.');
+            input.title = 'Use a whole number from 1 to 8192 pixels.';
         };
         const restore = () => {
-            if (!input) return;
             input.value = input.dataset.lastCommittedValue || '';
             clearValidation();
         };
-        input?.addEventListener('input', () => {
-            if (!isValidCanvasDimensionInput(input.value, { allowEmpty: true })) {
-                reject();
-                return;
-            }
-            clearValidation();
-            void emitAction(`${action}-draft`, input.value);
-        });
-        input?.addEventListener('change', () => {
-            if (!isValidCanvasDimensionInput(input.value)) {
+        const commit = () => {
+            if (!isValid()) {
                 restore();
                 return;
             }
             clearValidation();
-            const nextValue = input.value;
-            void emitAction(action, nextValue).then((applied) => {
-                if (!applied) restore();
+            const value = String(Number(input.value));
+            if (value === (pendingDimensions.get(input)?.value ?? input.dataset.lastCommittedValue)) return;
+            const request = { value };
+            pendingDimensions.set(input, request);
+            const submittedInput = input.value;
+            void emitAction(action, value).then((applied) => {
+                if (pendingDimensions.get(input) !== request) return;
+                pendingDimensions.delete(input);
+                if (documentRef.activeElement !== input || (!applied && input.value === submittedInput)) {
+                    restore();
+                }
             });
+        };
+        input.addEventListener('input', () => {
+            if (isValid({ allowEmpty: true })) clearValidation();
+            else reject();
         });
-        input?.addEventListener('keydown', (event) => {
+        input.addEventListener('change', commit);
+        input.addEventListener('blur', () => {
+            if (!isValid()) restore();
+        });
+        input.addEventListener('keydown', (event) => {
             if (event.key !== 'Enter') return;
             event.preventDefault();
-            input.dispatchEvent(new Event('change', { bubbles: true }));
+            commit();
         });
     }
 

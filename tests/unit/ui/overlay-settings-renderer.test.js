@@ -11,8 +11,8 @@ function fixture() {
         <button id="canvas-color-reset-btn"></button>
         <button id="canvas-size-auto-btn"></button>
         <button id="canvas-size-fixed-btn"></button>
-        <input id="canvas-size-width-input" />
-        <input id="canvas-size-height-input" />
+        <input id="canvas-size-width-input" type="number" min="1" max="8192" step="1" />
+        <input id="canvas-size-height-input" type="number" min="1" max="8192" step="1" />
         <button id="canvas-size-lock-btn"></button>
         <span id="canvas-size-aspect-value"></span>
         <span id="canvas-size-mode-note"></span>
@@ -31,6 +31,10 @@ function state(overrides = {}) {
         defaultRivApp: { available: true, state: 'other-app', handlerName: 'Rive' },
         ...overrides,
     };
+}
+
+function fixedCanvas(width = 400, extra = {}) {
+    return state({ canvas: { sizing: { mode: 'fixed', width, height: 240, ...extra } } });
 }
 
 describe('overlay/settings-renderer', () => {
@@ -136,25 +140,59 @@ describe('overlay/settings-renderer', () => {
         expect(body.classList.contains('is-scroll-constrained')).toBe(true);
     });
 
-    it('binds the default-app action and validates dimension drafts before dispatching', async () => {
-        renderer.render(state());
+    it('binds the default-app action', () => {
         renderer.bind();
         document.getElementById('default-riv-app-action-btn').click();
         expect(emitAction).toHaveBeenCalledWith('default-riv-app-apply');
+    });
+
+    it.each([
+        { sequence: ['8', '81', '819', '8193'], oldDraft: '819', firesChange: true },
+        { sequence: ['1', '12', '12.5'], oldDraft: '12', firesChange: true },
+        { sequence: [''], oldDraft: '', firesChange: false },
+        { sequence: ['1', '12', '123', '1234', '12345', '123456789012345678901234'], oldDraft: '1234', firesChange: true },
+    ])('restores the committed size after rejecting a width ending with $oldDraft', ({ sequence, oldDraft, firesChange }) => {
+        const width = document.getElementById('canvas-size-width-input');
+        renderer.render(fixedCanvas());
+        renderer.bind();
+        width.focus();
+        for (const value of sequence) {
+            width.value = value;
+            width.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        if (firesChange) {
+            width.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        document.getElementById('canvas-size-height-input').focus();
+        renderer.render(fixedCanvas(400, { widthDraft: oldDraft }));
+
+        expect(width.value).toBe('400');
+        expect(width.hasAttribute('aria-invalid')).toBe(false);
+        expect(emitAction).not.toHaveBeenCalled();
+    });
+
+    it('submits the completed width once and keeps it visible during a delayed update', async () => {
+        let finishApply;
+        emitAction.mockImplementation(() => new Promise((resolve) => { finishApply = resolve; }));
+        renderer.render(fixedCanvas());
+        renderer.bind();
 
         const width = document.getElementById('canvas-size-width-input');
-        width.value = '9000';
+        width.focus();
+        width.value = '412';
         width.dispatchEvent(new Event('input', { bubbles: true }));
-        expect(width.getAttribute('aria-invalid')).toBe('true');
-        expect(emitAction).not.toHaveBeenCalledWith('canvas-width-draft', '9000');
-
+        renderer.render(fixedCanvas());
+        expect(width.value).toBe('412');
+        width.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         width.dispatchEvent(new Event('change', { bubbles: true }));
-        expect(width.value).toBe('1280');
-        expect(width.hasAttribute('aria-invalid')).toBe(false);
-        expect(emitAction).not.toHaveBeenCalledWith('canvas-width', '9000');
+        document.getElementById('canvas-size-height-input').focus();
+        renderer.render(fixedCanvas());
+        expect(width.value).toBe('412');
 
-        width.value = '640';
-        width.dispatchEvent(new Event('input', { bubbles: true }));
-        expect(emitAction).toHaveBeenCalledWith('canvas-width-draft', '640');
+        renderer.render(fixedCanvas(412));
+        finishApply(true);
+        await Promise.resolve();
+        expect(width.value).toBe('412');
+        expect(emitAction.mock.calls).toEqual([['canvas-width', '412']]);
     });
 });

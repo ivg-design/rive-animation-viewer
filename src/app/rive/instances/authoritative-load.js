@@ -41,7 +41,7 @@ export async function loadAuthoritativeRiveSurface({
     getEditorConfig,
     inspectionMetadata,
     isCurrentLoad,
-    populateArtboardSwitcher,
+    completeArtboardPresentation,
     runtimeAsset,
     runtimeVersion,
     syncArtboardStateAfterLoad,
@@ -70,11 +70,14 @@ export async function loadAuthoritativeRiveSurface({
         artboard: config.artboard,
         configuredStateMachines,
         hasConfiguredAnimation: configuredAnimation,
+        deferPresentation: true,
     });
-    syncArtboardStateAfterLoad(null, config);
-    populateArtboardSwitcher();
+    syncArtboardStateAfterLoad(null, config, { deferPresentation: true });
 
-    const activated = await activateAuthoritativeSurface({ autoplay });
+    const activated = await activateAuthoritativeSurface({
+        autoplay,
+        onPresentation: () => completeArtboardPresentation({ acceptRequested: isCurrentLoad() }),
+    });
     if (!isCurrentLoad()) return false;
     if (!activated) throw new Error('The playback surface did not complete activation.');
     return { config, fileName };

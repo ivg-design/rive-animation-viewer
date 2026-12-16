@@ -39,9 +39,11 @@
             }
             var rect = els.canvas.getBoundingClientRect();
             getRenderSurfaceMediaState().cursor = { x: payload.x, y: payload.y, inside: payload.type !== 'exit' };
+            var button = payload.button ?? 0;
+            var buttons = payload.buttons ?? (payload.type === 'down' ? [1, 4, 2][button] : 0);
             els.canvas.dispatchEvent(new MouseEvent(type, { bubbles: true,
                 clientX: rect.left + payload.x * rect.width, clientY: rect.top + payload.y * rect.height,
-                button: payload.button == null ? 0 : payload.button, buttons: payload.buttons == null ? (payload.type === 'down' ? 1 : 0) : payload.buttons }));
+                button: button, buttons: buttons }));
             return { dispatched: true, type: payload.type, x: payload.x, y: payload.y, id: 0 };
         }
 

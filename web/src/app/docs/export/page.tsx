@@ -42,10 +42,13 @@ export default function Export() {
         <li>Complete styling for standalone viewing</li>
       </ul>
       <p>
-        Newly saved standalone HTML embeds the matching Canvas or WebGL2 runtime WASM and can
-        play without network access. Creating the export may still require those runtime bytes
-        from cache or network. Existing demos must be re-exported, and externally referenced
-        assets remain external.
+        Newly saved standalone HTML embeds the matching Canvas or WebGL2 runtime WASM and,
+        when the selected wrapper supports it, its matching fallback WASM. Architecture
+        fallback then stays inside the saved file. Creating the export may still require
+        those runtime bytes from cache or network; a failed download prevents saving an
+        incomplete export. Existing demos must be re-exported, and externally referenced
+        assets remain external. The optional threaded runtime is a separate package and is
+        not enabled by selecting WebGL2.
       </p>
 
       <h2>Snippet &amp; Export Controls</h2>

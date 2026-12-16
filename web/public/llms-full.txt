@@ -2,7 +2,7 @@
 
 canonical_url: https://forge.mograph.life/apps/rav/
 owner: IVG Design
-last_updated: 2026-09-28
+last_updated: 2026-12-10
 language: en
 site_type: product-marketing + technical documentation
 
@@ -40,7 +40,7 @@ Documentation:
 
 ## 5) Export
 - Standalone HTML and copy-paste snippets are separate outputs.
-- Standalone HTML includes the Rive runtime, embedded file, UI chrome, controls, and selected-value restoration.
+- Standalone HTML includes the Rive runtime, matching primary WASM and wrapper-supported fallback WASM, embedded file, UI chrome, controls, and selected-value restoration. Missing required runtime bytes prevent saving an incomplete export.
 - CDN and local snippets include animation setup plus only the selected typed property accessors.
 - Desktop media formats are H.264, H.265, WebM, ProRes 4444, APNG, GIF, PNG, JPG, WebP, PNG sequence, and JPG sequence when the capability service approves the format.
 - Alpha requests are refused for H.264, H.265, JPG, and JPG sequence only. Other formats expose alpha when their encoder passes capability checks; GIF has binary transparency. WebM alpha must pass a decoded-alpha probe.
@@ -98,3 +98,13 @@ Documentation:
 - AI policy: https://forge.mograph.life/apps/rav/ai.txt
 - Agent policy: https://forge.mograph.life/apps/rav/agents.md
 - OpenAPI artifact: https://forge.mograph.life/apps/rav/openapi.json
+
+## Runtime compatibility and analysis
+- Source documentation version: 2.5.10. GitHub Releases is the authority for the current public version and download availability.
+- Compatibility target: Canvas and WebGL2 2.59.0, C++ commit d3761b102225 (untagged), file format 7.6. Threaded WebGL2, WebGPU, and the C++ canary use separate host modes.
+- Full file inspection and analysis reports retain authored runtime values, stable resource references, and static/keyed-font usage; serialized properties are not additional public Web or Luau APIs.
+- Latest (auto), explicit pins, the 2.39.2 discovery fallback, and 2.34.0 scripting minimum retain their existing selection policy.
+- Web 2.59.0 supports secondary-button filters. For MCP input and scheduled recording interactions, set `button` to 0 for primary, 1 for middle, or 2 for secondary. The separate `buttons` field holds the pressed-button bitmask.
+- WebGL2 passes the mask and authored additiveness checks. In Canvas2D, five fixture checks differ for alpha/inverted masks and intermediate authored additive amounts.
+
+In signed Web 2.59.0 browser tests, both renderers passed the scripted Transition blend. WebGL2 passed green modulation and opaque-background compositing at half opacity in direct and shared contexts. Canvas2D preserved opacity but did not apply nonidentity renderer color on the fixture.

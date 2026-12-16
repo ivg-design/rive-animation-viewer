@@ -1,10 +1,9 @@
-import { populateArtboardSwitcherUi, populatePlaybackSelectUi, populateVmInstanceSelectUi } from './artboards/ui-population.js';
 import { createDefaultArtboardReset } from './artboards/default-reset.js';
 import { buildPlaybackResetParams, parsePlaybackTarget } from './artboards/playback-target.js';
 import { createLatestLoadTransition, waitForRiveLoad } from './artboards/load-transition.js';
 import { createLatestSelectionScheduler } from './artboards/selection-scheduler.js';
 import { createSelectionInteractionGuard } from './artboards/selection-interaction.js';
-import { createArtboardSelectionUi } from './artboards/selection-ui.js';
+import { createArtboardSelectionControls, createArtboardSelectionUi } from './artboards/selection-ui.js';
 import { setupArtboardSwitcher as setupArtboardSwitcherUi } from './artboards/setup.js';
 import { buildArtboardStateSnapshot, canonicalSelectionMatchesSource, resolveImplicitVmInstanceKey, selectionAfterLoad, selectionFromCanonical,
     selectionFromConfig } from './artboards/selection-state.js';
@@ -32,6 +31,7 @@ export function createArtboardSwitcherController({
         initLucideIcons = () => {},
         loadRiveAnimation = async () => {},
         logEvent = () => {},
+        onArtboardPresentation = () => {},
         requestAuthoritativeCommand = async () => ({ applied: false, status: 'unavailable' }),
         resetRiveInstance = () => false,
         showError = () => {},
@@ -41,18 +41,14 @@ export function createArtboardSwitcherController({
     let currentPlaybackType = null;
     let currentPlaybackName = null;
     let currentVmInstanceName = null;
-    let defaultArtboardName = null;
-    let defaultPlaybackKey = null;
-    let fileContentsCache = null;
     let canonicalStateListenerAttached = false;
     let availableVmKeysSignature = '';
     const scheduleSelectionChange = createLatestSelectionScheduler(setTimeoutFn);
     const loadTransition = createLatestLoadTransition();
-    // A staged child is built asynchronously while the old child can still
-    // publish canonical ticks. Keep the requested selection authoritative
-    // until its load either commits or rolls back; otherwise an old tick can
-    // leak back into the export context used to build the replacement child.
+    // The pending selection feeds export while Properties follows the visible child.
     let requestedSelectionTransitionId = null;
+    let trackedPresentationPending = false;
+    let filePresentationPending = false;
     let confirmedSelection = getSelection();
 
     function hasRequestedSelectionInFlight() {
@@ -92,10 +88,16 @@ export function createArtboardSwitcherController({
         setSelection(confirmedSelection);
         selectionInteractionGuard.request();
     }
+    const selectionControls = createArtboardSelectionControls({
+        documentRef, elements, getInspectionMetadata, getPresentedSelection, getRenderSurfaceCanonicalState,
+        getRiveInstance, initLucideIcons, isAuthoritativeChildMode,
+        updateSelectionSummary: () => updateSelectionSummary(),
+    });
+    const { populateArtboardSwitcher, populatePlaybackSelect, populateVmInstanceSelect } = selectionControls;
     const { getStatusContext, syncSelectionControls, updateSelectionSummary } = createArtboardSelectionUi({
         elements,
         getRiveInstance,
-        getSelection,
+        getSelection: getPresentedSelection,
         hasPlaybackSource: () => Boolean(getRiveInstance() || isAuthoritativeChildMode()),
         populatePlaybackSelect,
         populateVmInstanceSelect,
@@ -106,18 +108,26 @@ export function createArtboardSwitcherController({
         onSyncRequested: syncSelectionControls,
         scheduleFn: setTimeoutFn,
     });
-    function resetForNewFile() {
+    function getPresentedSelection() {
+        return trackedPresentationPending || (isAuthoritativeChildMode() && hasRequestedSelectionInFlight())
+            ? confirmedSelection : getSelection();
+    }
+
+    function resetForNewFile({ deferPresentation = false } = {}) {
+        loadTransition.begin();
         requestedSelectionTransitionId = null;
+        trackedPresentationPending = deferPresentation;
+        filePresentationPending = deferPresentation;
         currentArtboardName = null;
         currentPlaybackType = null;
         currentPlaybackName = null;
         currentVmInstanceName = null;
-        defaultArtboardName = null;
-        defaultPlaybackKey = null;
-        fileContentsCache = null;
+        selectionControls.reset();
         availableVmKeysSignature = '';
-        if (!hasRequestedSelectionInFlight()) confirmSelection();
-        updateSelectionSummary();
+        if (!deferPresentation) {
+            confirmSelection();
+            updateSelectionSummary();
+        }
     }
 
     function syncStateFromConfig({
@@ -125,74 +135,57 @@ export function createArtboardSwitcherController({
         configuredStateMachines = [],
         animations = null,
         hasConfiguredAnimation = false,
+        deferPresentation = false,
     } = {}) {
+        if (deferPresentation) trackedPresentationPending = true;
         const selection = selectionFromConfig({ artboard, configuredStateMachines, animations, hasConfiguredAnimation });
         currentArtboardName = selection.artboardName || currentArtboardName;
         currentPlaybackType = selection.playbackType || currentPlaybackType;
         currentPlaybackName = selection.playbackName || currentPlaybackName;
-        if (!hasRequestedSelectionInFlight()) confirmSelection();
+        if (!trackedPresentationPending && !hasRequestedSelectionInFlight()) confirmSelection();
     }
 
-    function syncStateAfterLoad(riveInstance, config = {}) {
+    function syncStateAfterLoad(riveInstance, config = {}, { deferPresentation = false } = {}) {
         const selection = selectionAfterLoad(riveInstance, config);
         currentArtboardName = selection.artboardName || currentArtboardName;
         currentPlaybackType = selection.playbackType;
         currentPlaybackName = selection.playbackName;
-        // Do not promote staged selection metadata until child activation.
-        if (!hasRequestedSelectionInFlight()) confirmSelection();
+        if (!trackedPresentationPending && !hasRequestedSelectionInFlight()) confirmSelection();
+        if (!deferPresentation) updateSelectionSummary();
+    }
+
+    function completeArtboardPresentation({ acceptRequested = true } = {}) {
+        const state = getRenderSurfaceCanonicalState();
+        if (!trackedPresentationPending || !state || !canonicalMatches(state)) return false;
+        confirmedSelection = selectionFromCanonical(state, acceptRequested ? getSelection() : confirmedSelection);
+        if (acceptRequested) {
+            trackedPresentationPending = false;
+            filePresentationPending = false;
+            setSelection(confirmedSelection);
+        }
+        populateArtboardSwitcher();
+        onArtboardPresentation();
+        return true;
+    }
+
+    function cancelArtboardPresentation() {
+        if (!trackedPresentationPending) return;
+        trackedPresentationPending = false;
+        filePresentationPending = false;
+        restoreConfirmedSelection();
         updateSelectionSummary();
     }
 
-    function populateArtboardSwitcher() {
-        const nextState = populateArtboardSwitcherUi({
-            currentArtboardName,
-            defaultArtboardName,
-            elements,
-            fileContentsCache,
-            getRiveInstance,
-            inspectionMetadata: getInspectionMetadata(),
-            initLucideIcons,
-        });
-        defaultArtboardName = nextState.defaultArtboardName;
-        fileContentsCache = nextState.fileContentsCache;
-        populatePlaybackSelect();
-        populateVmInstanceSelect();
-        updateSelectionSummary();
-    }
-
-    function populatePlaybackSelect() {
-        ({ defaultPlaybackKey } = populatePlaybackSelectUi({
-            currentArtboardName,
-            currentPlaybackName,
-            currentPlaybackType,
-            defaultPlaybackKey,
-            documentRef,
-            elements,
-            fileContentsCache,
-        }));
-    }
-
-    function populateVmInstanceSelect() {
-        populateVmInstanceSelectUi({
-            availableInstanceKeys: isAuthoritativeChildMode()
-                ? getRenderSurfaceCanonicalState()?.vmInstance?.availableKeys
-                : null,
-            documentRef,
-            elements,
-            getRiveInstance,
-            selectedInstanceKey: currentVmInstanceName,
-        });
-        updateSelectionSummary();
+    function canonicalMatches(state) {
+        return (!getCurrentSourceScope && !getCanonicalSourceScope) || canonicalSelectionMatchesSource(
+            state, getCurrentSourceScope?.(), getCanonicalSourceScope?.(),
+        );
     }
 
     function syncStateFromCanonical(state) {
         if (!state || !isAuthoritativeChildMode()) return false;
-        // Reject old-child ticks while the replacement file is loading.
-        if ((getCurrentSourceScope || getCanonicalSourceScope) && !canonicalSelectionMatchesSource(
-            state, getCurrentSourceScope?.(), getCanonicalSourceScope?.(),
-        )) return false;
-        // Once replacement starts, its requested selection stays authoritative.
-        if (hasRequestedSelectionInFlight()) return false;
+        if (!canonicalMatches(state)) return false;
+        if (trackedPresentationPending || hasRequestedSelectionInFlight()) return false;
         const selection = selectionFromCanonical(state, getSelection());
         const selectionChanged = selection.artboardName !== currentArtboardName
             || selection.playbackType !== currentPlaybackType
@@ -246,6 +239,7 @@ export function createArtboardSwitcherController({
         currentPlaybackType = playbackType;
         currentPlaybackName = playbackName;
         currentVmInstanceName = normalizeResetViewModelInstanceKey(viewModelInstanceKey);
+        if (isAuthoritativeChildMode()) selectionInteractionGuard.request();
 
         const overrides = buildPlaybackResetParams(artboardName, playbackType, playbackName);
         if (currentVmInstanceName !== null) {
@@ -256,23 +250,27 @@ export function createArtboardSwitcherController({
                 forceAutoplay: true,
                 configOverrides: overrides,
             });
-            if (!loadTransition.isCurrent(transitionId)) return;
-            settleRequestedSelection(transitionId);
+            if (!settleRequestedSelection(transitionId)) return;
             confirmSelection();
             updateSelectionSummary();
             updateInfo(buildPlaybackStatusLabel(getStatusContext(), 'Loaded'));
         } catch (error) {
-            if (!loadTransition.isCurrent(transitionId)) return;
-            settleRequestedSelection(transitionId);
+            if (!settleRequestedSelection(transitionId)) return;
             restoreConfirmedSelection();
             updateSelectionSummary();
             showError(`Failed to switch artboard: ${normalizeLoadErrorMessage(error)}`);
         }
     }
 
-    async function switchVmInstance(instanceKey) {
+    async function switchVmInstance(instanceKey, visibleSelection = null) {
         if (!getCurrentFileUrl() || !getCurrentFileName()
             || instanceKey === null || typeof instanceKey === 'undefined' || instanceKey === '') {
+            return;
+        }
+        if (visibleSelection) {
+            await switchArtboard(visibleSelection.artboard, visibleSelection.playback, {
+                viewModelInstanceKey: instanceKey === AUTO_BOUND_VM_INSTANCE_KEY ? null : instanceKey,
+            });
             return;
         }
         if (instanceKey === AUTO_BOUND_VM_INSTANCE_KEY) {
@@ -326,14 +324,12 @@ export function createArtboardSwitcherController({
                     );
                 },
             });
-            if (!loadTransition.isCurrent(transitionId)) return;
-            settleRequestedSelection(transitionId);
+            if (!settleRequestedSelection(transitionId)) return;
             confirmSelection();
             updateSelectionSummary();
             updateInfo(buildPlaybackStatusLabel(getStatusContext(), 'Loaded'));
         } catch (error) {
-            if (!loadTransition.isCurrent(transitionId)) return;
-            settleRequestedSelection(transitionId);
+            if (!settleRequestedSelection(transitionId)) return;
             restoreConfirmedSelection();
             showError(`Failed to switch ViewModel instance: ${normalizeLoadErrorMessage(error)}`);
         }
@@ -343,27 +339,30 @@ export function createArtboardSwitcherController({
         selectionInteractionGuard.setup();
         setupArtboardSwitcherUi({ documentRef, elements, getCurrentArtboardName: () => currentArtboardName,
             isAuthoritativeChildMode, populatePlaybackSelect, resetToDefaultArtboard,
+            canChangeSelection: () => !filePresentationPending,
+            getFileContents: selectionControls.getFileContents, getPresentedSelection,
             scheduleSelectionChange, shouldAttachCanonicalStateListener: () => !canonicalStateListenerAttached,
             markCanonicalStateListenerAttached: () => { canonicalStateListenerAttached = true; },
-            switchArtboard, switchVmInstance, syncStateFromCanonical });
+            switchArtboard, switchVmInstance, syncStateFromCanonical,
+        });
     }
     function getStateSnapshot() {
         return buildArtboardStateSnapshot({
-            contents: fileContentsCache,
+            contents: selectionControls.getFileContents(),
             currentArtboard: currentArtboardName,
             currentPlaybackName,
             currentPlaybackType,
             currentVmInstanceName,
-            defaultArtboard: defaultArtboardName,
-            defaultPlaybackKey,
+            defaultArtboard: selectionControls.getDefaultArtboardName(),
+            defaultPlaybackKey: selectionControls.getDefaultPlaybackKey(),
         });
     }
 
     const resetToDefaultArtboard = createDefaultArtboardReset({
         documentRef,
         getConfirmedSelection: () => confirmedSelection,
-        getDefaultArtboardName: () => defaultArtboardName,
-        getDefaultPlaybackKey: () => defaultPlaybackKey,
+        getDefaultArtboardName: selectionControls.getDefaultArtboardName,
+        getDefaultPlaybackKey: selectionControls.getDefaultPlaybackKey,
         getSelection,
         getStatusContext,
         isAuthoritativeChildMode,
@@ -380,6 +379,8 @@ export function createArtboardSwitcherController({
     });
 
     return {
+        completeArtboardPresentation,
+        cancelArtboardPresentation,
         getStateSnapshot,
         parsePlaybackTarget,
         populateArtboardSwitcher,

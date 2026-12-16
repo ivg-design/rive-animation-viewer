@@ -92,7 +92,7 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 100,
-          "description": "Integer encoder quality, 1\u2013100. PNG/APNG are lossless: this field is accepted for compatibility but has no encoding effect. For GIF, quality or gif.quality alone overrides the preset default; if both are supplied they must match."
+          "description": "Integer encoder quality, 1–100. PNG/APNG are lossless: this field is accepted for compatibility but has no encoding effect. For GIF, quality or gif.quality alone overrides the preset default; if both are supplied they must match."
         },
         "cursor": {
           "type": "boolean"
@@ -268,7 +268,7 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 100,
-          "description": "Integer encoder quality, 1\u2013100. PNG/APNG are lossless: this field is accepted for compatibility but has no encoding effect. For GIF, quality or gif.quality alone overrides the preset default; if both are supplied they must match."
+          "description": "Integer encoder quality, 1–100. PNG/APNG are lossless: this field is accepted for compatibility but has no encoding effect. For GIF, quality or gif.quality alone overrides the preset default; if both are supplied they must match."
         },
         "cursor": {
           "type": "boolean"
@@ -1047,6 +1047,12 @@
                     "type": "integer",
                     "const": 0
                   },
+                  "button": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2,
+                    "description": "Changed DOM mouse button. 0 primary (default), 1 middle, 2 secondary. Separate from the held-buttons bitmask."
+                  },
                   "buttons": {
                     "type": "integer",
                     "minimum": 0,
@@ -1153,17 +1159,23 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1,
-          "description": "Normalized canvas coordinate in the inclusive range 0\u20131."
+          "description": "Normalized canvas coordinate in the inclusive range 0–1."
         },
         "y": {
           "type": "number",
           "minimum": 0,
           "maximum": 1,
-          "description": "Normalized canvas coordinate in the inclusive range 0\u20131."
+          "description": "Normalized canvas coordinate in the inclusive range 0–1."
         },
         "id": {
           "type": "integer",
           "const": 0
+        },
+        "button": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "Changed DOM mouse button. 0 primary (default), 1 middle, 2 secondary. Separate from the held-buttons bitmask."
         },
         "buttons": {
           "type": "integer",

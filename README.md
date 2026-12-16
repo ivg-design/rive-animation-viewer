@@ -6,8 +6,8 @@ For media export and recording, see [Media export and recording](Documentation/M
 
 ## Release
 
-- Prepared release candidate: `2.5.9` (native acceptance and publication pending).
-- Current public release: `2.5.8` ([GitHub release](https://github.com/ivg-design/rive-animation-viewer/releases/tag/v2.5.8)).
+- Prepared release candidate: `2.5.10` (source version; GitHub Releases determines public availability).
+- Current public release: [GitHub Releases](https://github.com/ivg-design/rive-animation-viewer/releases/latest).
 - macOS downloads and updater apps are Developer ID signed, notarized, and stapled; updater payloads retain their separate update signatures.
 
 ## Regression Gates
@@ -40,6 +40,7 @@ The browser remains a fallback only when no desktop RAV peer is present.
 - **File Loading**: Open button plus drag/drop file loading for `.riv` files
 - **Desktop Open With**: Double-click / open-with / single-instance handoff for `.riv` files
 - **Runtime Selection**: Toggle between Canvas and WebGL2 renderers
+- **Runtime Compatibility**: Canvas and WebGL2 2.59.0, C++ commit d3761b102225 (untagged), file format 7.6. Optional threaded WebGL2 and the C++ canary have separate requirements
 - **Runtime Version Selection**: Pick runtime semver (`Latest (auto)`, the latest 4 concrete versions, or `Custom`) from Settings
 - **Layout Options**: Fit and alignment are surfaced directly in the main toolbar next to playback controls
 - **Background Color**: Color picker with `No BG` reset for transparent canvas backgrounds
@@ -136,7 +137,7 @@ Open the desktop app, click the cable icon, and use the **MCP Setup** dialog:
 - **Reinstall / remove**: Already-configured clients show `REINSTALL` and `REMOVE`
 - **Responsive setup refresh**: The MCP dialog paints immediately, then hydrates install status in the background to avoid blocking the UI
 - **Configurable port**: Change the MCP bridge port from inside the MCP dialog and all generated snippets update to match
-- **Script Access**: Keep MCP in read-only mode, or explicitly allow JavaScript execution (`rav_eval`, `rav_console_exec`, `rav_apply_code`)
+- **Script Access**: Permit JavaScript execution and applying editor code with `rav_eval`, `rav_console_exec`, and `rav_apply_code`. Connected local clients can read the console and read or replace the editor draft with this setting off.
 - **Copy/paste snippets**: Ready-to-paste snippets are shown for Codex, Claude Code, Claude Desktop, and a generic MCP client
 
 Representative snippets:
@@ -228,7 +229,7 @@ All MCP commands, responses, and connection events appear in the event console w
 - **Native App**: Runs as a desktop application on macOS/Windows/Linux
 - **Demo Bundle Export**: Create self-contained HTML files with embedded animations and copyable instantiation snippets
 - **Canvas Background Parity**: Exported demos preserve the selected solid or transparent canvas background
-- **Offline standalone playback**: Newly exported standalone demos embed the matching Canvas or WebGL2 runtime WASM, so the saved HTML runs without network access. Creating the export may require the matching runtime bytes from cache or network; existing demos must be re-exported, and externally referenced assets remain external.
+- **Offline standalone playback**: Newly exported standalone demos embed the matching Canvas or WebGL2 runtime WASM and its fallback when the selected wrapper supports one, so architecture fallback stays inside the saved file. Creating the export may require the matching runtime bytes from cache or network; an incomplete download prevents saving. Existing demos must be re-exported, and externally referenced assets remain external.
 - **Dev Tools Access**: Programmatic DevTools opening via inject button to access console
 - **Background App Updates**: Check, authenticate with the Tauri updater signature, install, and relaunch updates from GitHub Releases
 - **Safe Updater Bridge Shutdown**: Desktop installs stop the app-owned MCP bridge before updater installation starts, preventing Windows file-lock stalls

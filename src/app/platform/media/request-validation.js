@@ -34,11 +34,12 @@ const scalarOperations = [
     ['boolean', bool()], ['number', { type: 'number' }], ['string', string()],
     ['enum', string()], ['color', integer(-2147483648, 4294967295)],
 ].map(([kind, value]) => operation('vm-set', { descriptor: descriptor(kind), value }, ['descriptor', 'value']));
+const mouseButton = integer(0, 2);
 const interaction = { oneOf: [...scalarOperations,
     operation('vm-set', { descriptor: descriptor('image'), bytes: { type: 'array', minItems: 1, maxItems: 16777216, items: integer(0, 255) }, label: { type: 'string', maxLength: 255 } }, ['descriptor', 'bytes']),
     operation('vm-set', { descriptor: descriptor('image'), value: { type: 'null' }, label: { type: 'string', maxLength: 255 } }, ['descriptor', 'value']),
     operation('vm-trigger', { descriptor: descriptor('trigger', false) }, ['descriptor']),
-    operation('pointer', { event: choice(['down', 'move', 'up', 'exit']), x: number(0, 1), y: number(0, 1), id: { type: 'integer', const: 0 }, buttons: integer(0, 65535) }, ['event', 'x', 'y']),
+    operation('pointer', { event: choice(['down', 'move', 'up', 'exit']), x: number(0, 1), y: number(0, 1), id: { type: 'integer', const: 0 }, button: mouseButton, buttons: integer(0, 65535) }, ['event', 'x', 'y']),
 ] };
 
 export const MEDIA_REQUEST_SCHEMAS = {
@@ -52,7 +53,7 @@ export const MEDIA_REQUEST_SCHEMAS = {
     rav_record_stop: object(), rav_media_status: object({ job_id: string() }), rav_media_cancel: object({ job_id: string() }),
     rav_step_frames: object({ frames: integer(1, 600), fps: number(1, 240) }),
     rav_pointer: object({ type: choice(['down', 'move', 'up', 'exit']), x: number(0, 1), y: number(0, 1),
-        id: { type: 'integer', const: 0 }, buttons: integer(0) }, ['type', 'x', 'y']),
+        id: { type: 'integer', const: 0 }, button: mouseButton, buttons: integer(0) }, ['type', 'x', 'y']),
 };
 
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);

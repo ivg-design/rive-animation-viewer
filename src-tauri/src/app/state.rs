@@ -16,6 +16,7 @@ pub struct DemoBundlePayload {
     pub runtime_script: String,
     #[serde(default)]
     pub runtime_wasm_base64: Option<String>,
+    pub runtime_wasm_fallback_base64: Option<String>,
     pub autoplay: bool,
     #[serde(default)]
     pub enable_gpu_canvas: bool,

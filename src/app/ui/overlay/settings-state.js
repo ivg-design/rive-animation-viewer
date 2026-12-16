@@ -35,14 +35,12 @@ export function captureSettingsOverlayState(elements = {}, {
             sizing: {
                 aspectLabel: elements.canvasSizeAspectValue?.textContent || '--',
                 height: canonicalSizing?.height ?? (Number(elements.canvasSizeHeightInput?.value) || 720),
-                heightDraft: elements.canvasSizeHeightInput?.value ?? '',
                 lockAspectRatio: elements.canvasSizeLockButton?.getAttribute?.('aria-pressed') === 'true',
                 mode: elements.canvasSizeFixedButton?.getAttribute?.('aria-pressed') === 'true'
                     ? 'fixed'
                     : 'auto',
                 note: elements.canvasSizeModeNote?.textContent || '',
                 width: canonicalSizing?.width ?? (Number(elements.canvasSizeWidthInput?.value) || 1280),
-                widthDraft: elements.canvasSizeWidthInput?.value ?? '',
             },
         },
         defaultRivApp: {
@@ -150,18 +148,10 @@ export function applySettingsOverlayAction({ action, value }, elements = {}) {
         if (!isValidCanvasDimensionInput(value)) return false;
         if (elements.canvasSizeWidthInput) elements.canvasSizeWidthInput.value = String(value || '');
         return dispatch(elements.canvasSizeWidthInput, 'change');
-    case 'canvas-width-draft':
-        if (!isValidCanvasDimensionInput(value, { allowEmpty: true })) return false;
-        if (elements.canvasSizeWidthInput) elements.canvasSizeWidthInput.value = String(value || '');
-        return Boolean(elements.canvasSizeWidthInput);
     case 'canvas-height':
         if (!isValidCanvasDimensionInput(value)) return false;
         if (elements.canvasSizeHeightInput) elements.canvasSizeHeightInput.value = String(value || '');
         return dispatch(elements.canvasSizeHeightInput, 'change');
-    case 'canvas-height-draft':
-        if (!isValidCanvasDimensionInput(value, { allowEmpty: true })) return false;
-        if (elements.canvasSizeHeightInput) elements.canvasSizeHeightInput.value = String(value || '');
-        return Boolean(elements.canvasSizeHeightInput);
     case 'canvas-lock':
         elements.canvasSizeLockButton?.click?.();
         return Boolean(elements.canvasSizeLockButton);

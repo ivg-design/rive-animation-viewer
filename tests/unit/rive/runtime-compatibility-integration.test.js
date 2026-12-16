@@ -10,7 +10,7 @@ async function loadController({ config = {}, runtimeVersion = '2.41.1', authorit
     const runtime = {
         EventType: { RiveEvent: 'rive-event' },
         Layout: class { constructor(props) { Object.assign(this, props); } },
-        Rive: vi.fn(() => instance),
+        Rive: vi.fn(function () { return instance; }),
     };
     const detect = vi.fn(async () => null);
     const activateAuthoritativeSurface = vi.fn().mockResolvedValue(true);
@@ -103,7 +103,7 @@ describe('main runtime compatibility integration', () => {
         });
         expect(runtime.Rive).not.toHaveBeenCalled();
         expect(controller.getRiveInstance()).toBeNull();
-        expect(activateAuthoritativeSurface).toHaveBeenCalledWith({ autoplay: true });
+        expect(activateAuthoritativeSurface).toHaveBeenCalledWith(expect.objectContaining({ autoplay: true }));
         expect(controller.resetRiveInstance({ stateMachine: 'Main', autoplay: true })).toBe(false);
     });
 

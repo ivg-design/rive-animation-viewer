@@ -85,3 +85,46 @@ export function createRenderSurfaceVisibilityController({
         sync,
     };
 }
+
+// The native canvas and shell paint independently. Paint a neutral Properties
+// state before the child can swap, then reveal only the committed controls.
+export function beginRenderSurfaceHandoff(documentRef, { replacingFile = false } = {}) {
+    const panel = documentRef?.getElementById('vm-controls-panel');
+    const message = documentRef?.getElementById('render-surface-handoff');
+    const root = documentRef?.documentElement;
+    const windowRef = documentRef?.defaultView;
+    if (!panel || !message || !root || !windowRef) return null;
+
+    root.dataset.ravSurfaceHandoff = replacingFile ? 'file' : 'selection';
+    message.hidden = false;
+
+    const waitForPaint = () => new Promise((resolve) => {
+        if (documentRef.hidden) {
+            resolve(true);
+            return;
+        }
+        let frame;
+        const finish = (ready) => {
+            windowRef.clearTimeout(timeout);
+            if (frame !== undefined) windowRef.cancelAnimationFrame(frame);
+            documentRef.removeEventListener('visibilitychange', onVisibilityChange);
+            resolve(ready);
+        };
+        const onVisibilityChange = () => {
+            if (documentRef.hidden) finish(true);
+        };
+        const timeout = windowRef.setTimeout(() => finish(false), 200);
+        documentRef.addEventListener('visibilitychange', onVisibilityChange);
+        frame = windowRef.requestAnimationFrame(() => {
+            frame = windowRef.requestAnimationFrame(() => finish(true));
+        });
+    });
+    return {
+        painted: waitForPaint(),
+        committed: waitForPaint,
+        finish() {
+            delete root.dataset.ravSurfaceHandoff;
+            message.hidden = true;
+        },
+    };
+}

@@ -31,6 +31,7 @@ export function createRiveInstanceController({
 } = {}) {
     const {
         activateAuthoritativeSurface = async () => false,
+        cancelArtboardPresentation = () => {},
         applyCanvasBackground = () => {},
         detectDefaultStateMachineName = async () => null,
         ensureRuntime = async () => null,
@@ -39,6 +40,8 @@ export function createRiveInstanceController({
         isCanvasBackgroundTransparent = () => false,
         logEvent = () => {},
         populateArtboardSwitcher = () => {},
+        completeArtboardPresentation = populateArtboardSwitcher,
+        hasActiveAuthoritativeSurface = () => false,
         refreshInfoStrip = () => {},
         renderVmInputControls = () => {},
         resetPlaybackChips = () => {},
@@ -169,18 +172,21 @@ export function createRiveInstanceController({
             showError('Please load a Rive file first');
             loadSettlement.failure(new Error('Animation file URL is unavailable.'));
             if (cancelPendingLoad === cancelThisLoad) cancelPendingLoad = null;
-            return;
+            return loadSettlement.promise ?? undefined;
         }
 
         updateInfo(`Loading ${fileName}...`);
-        resetVmInputControls('Loading ViewModel inputs...');
+        const replacingAuthoritativeSurface = isAuthoritativeChildMode() && hasActiveAuthoritativeSurface();
+        if (!replacingAuthoritativeSurface) {
+            resetVmInputControls('Loading ViewModel inputs...');
+        }
         logEvent('native', 'load-start', `Loading ${fileName} on ${getCurrentRuntime()}.`);
 
         try {
             const runtime = await ensureRuntime(getCurrentRuntime());
-            if (!isCurrentLoad()) return;
+            if (!isCurrentLoad()) return loadSettlement.promise ?? undefined;
             const inspectionMetadata = await inspectFile(runtime);
-            if (!isCurrentLoad()) return;
+            if (!isCurrentLoad()) return loadSettlement.promise ?? undefined;
             const container = elements.canvasContainer;
             if (!runtime || !container) {
                 throw new Error('Runtime or canvas container is not available');
@@ -197,7 +203,7 @@ export function createRiveInstanceController({
                 setRiveInstance(null);
                 container.innerHTML = '';
                 embeddedImageAssetCatalog?.reset?.();
-                resetPlaybackChips();
+                if (!replacingAuthoritativeSurface) resetPlaybackChips();
                 await loadAuthoritativeRiveSurface({
                     activateAuthoritativeSurface,
                     configOverrides,
@@ -209,13 +215,13 @@ export function createRiveInstanceController({
                     getEditorConfig,
                     inspectionMetadata,
                     isCurrentLoad,
-                    populateArtboardSwitcher,
+                    completeArtboardPresentation,
                     runtimeAsset: runtime,
                     runtimeVersion: getCurrentRuntimeVersion(),
                     syncArtboardStateAfterLoad,
                     syncArtboardStateFromConfig,
                 });
-                if (!isCurrentLoad()) return;
+                if (!isCurrentLoad()) return loadSettlement.promise ?? undefined;
                 hideError();
                 logEvent('native', 'load', `Loaded ${fileName} using isolated ${getCurrentRuntime()} playback.`);
                 refreshInfoStrip();
@@ -298,7 +304,7 @@ export function createRiveInstanceController({
                     fileUrl,
                     artboardName: config.artboard,
                 });
-                if (!isCurrentLoad()) return;
+                if (!isCurrentLoad()) return loadSettlement.promise ?? undefined;
                 if (detectedStateMachine) {
                     config.stateMachines = detectedStateMachine;
                     syncArtboardStateFromConfig({
@@ -362,7 +368,7 @@ export function createRiveInstanceController({
             const candidateInstance = new runtime.Rive(normalizePlaybackConfig(config, getCurrentRuntimeVersion()));
             if (!isCurrentLoad()) {
                 candidateInstance?.cleanup?.();
-                return;
+                return loadSettlement.promise ?? undefined;
             }
             setRiveInstance(candidateInstance);
             riveEventBridge.attach(runtime, candidateInstance);
@@ -370,7 +376,8 @@ export function createRiveInstanceController({
                 return await loadSettlement.promise;
             }
         } catch (error) {
-            if (!isCurrentLoad()) return;
+            if (!isCurrentLoad()) return loadSettlement.promise ?? undefined;
+            if (isAuthoritativeChildMode()) cancelArtboardPresentation();
             showError(`Error initializing Rive: ${error.message}`);
             logEvent('native', 'init-error', 'Error initializing runtime instance.', error);
             notifyLoadFailure(error);

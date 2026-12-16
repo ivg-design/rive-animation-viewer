@@ -72,10 +72,10 @@ describe('typed recording interaction contract', () => {
     it('routes root, nested, global, list, trigger, and pointer through existing renderer accessors', async () => {
         const h=renderer();const schedule=await h.prepare([set(0,'x',4),set(0,'child/text','new','string'),set(0,'rows/0/visible',true,'boolean'),
             set(0,'tint',-1,'color',{source:'global-view-model',globalViewModelName:'Shared'}),
-            {at_seconds:0,type:'vm-trigger',descriptor:{path:'go'}},{at_seconds:0,type:'pointer',event:'down',x:.25,y:.5,buttons:1}]);
+            {at_seconds:0,type:'vm-trigger',descriptor:{path:'go'}},{at_seconds:0,type:'pointer',event:'down',x:.25,y:.5,button:2,buttons:2}]);
         schedule.run(0,0);
         expect([h.rootValue.value,h.nestedValue.value,h.listValue.value,h.globalValue.value]).toEqual([4,'new',true,4294967295]);
-        expect(h.fire).toHaveBeenCalledTimes(1);expect(h.pointer).toHaveBeenCalledWith({type:'down',x:.25,y:.5,id:0,buttons:1},true);
+        expect(h.fire).toHaveBeenCalledTimes(1);expect(h.pointer).toHaveBeenCalledWith({type:'down',x:.25,y:.5,id:0,button:2,buttons:2},true);
         h.replace();expect(()=>schedule.run(1,1)).toThrow('source');schedule.dispose();
     });
     it('uses a prepared accessor when a same-session live lookup briefly misses', async () => {

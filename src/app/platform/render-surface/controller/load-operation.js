@@ -37,7 +37,7 @@ export function createRenderSurfaceLoadOperation({
     let loadRequestSequence = 0;
     let sessionSequence = 0;
 
-    async function load({ recovery = false, autoplay } = {}) {
+    async function load({ recovery = false, autoplay, onPresentation } = {}) {
         if (isDisposed() || !isTauriEnvironment()
             || typeof demoExportController?.buildRenderSurfaceContext !== 'function') return false;
 
@@ -79,7 +79,7 @@ export function createRenderSurfaceLoadOperation({
             autoplayPolicy.begin(sessionId, autoplay);
             if (!recovery) fatalRecovery.beginDeliberateReplacement(sessionId);
             imageReplayCache.beginStage(sessionId);
-            const activationPromise = loadTracker.begin(generation, sessionId);
+            const activationPromise = loadTracker.begin(generation, sessionId, onPresentation);
             sessionState.beginStage(sessionId);
             protocol.beginSession(sessionId);
             eventRelay.getPresentationState();

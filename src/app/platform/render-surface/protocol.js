@@ -203,7 +203,7 @@ export function createRenderSurfaceProtocol({
         if (stateSessionId === activeSessionId) publishCanonicalState(nextRecord.canonical);
     }
 
-    function activateSession(nextActiveSessionId) {
+    function activateSession(nextActiveSessionId, { deferPublication = false } = {}) {
         if (!nextActiveSessionId || !sessionCommands.has(nextActiveSessionId)) return false;
         const commands = commandState(nextActiveSessionId);
         if (commands.protocolVersion >= RENDER_SURFACE_PROTOCOL_VERSION
@@ -211,7 +211,8 @@ export function createRenderSurfaceProtocol({
         activeSessionId = nextActiveSessionId;
         quarantinedSessions.delete(nextActiveSessionId);
         const activeState = sessionStates.get(nextActiveSessionId)?.canonical;
-        if (activeState) publishCanonicalState(activeState);
+        if (deferPublication) canonicalState = activeState ?? null;
+        else if (activeState) publishCanonicalState(activeState);
         [...sessionStates.keys()].forEach((storedSessionId) => {
             if (storedSessionId !== activeSessionId && storedSessionId !== sessionId) {
                 cancelPendingForSession(storedSessionId, 'The previous render surface was retired.');
@@ -370,6 +371,9 @@ export function createRenderSurfaceProtocol({
         clear,
         deactivateSession,
         discardSession,
+        publishActiveCanonicalState: () => {
+            if (canonicalState) publishCanonicalState(canonicalState);
+        },
         getState: () => ({
             activeSessionId,
             canonicalState,

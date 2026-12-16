@@ -31,6 +31,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     ...documentationRoutes.map((route) => ({
       url: toCanonicalUrl(route),
+      lastModified: ["/docs/configuration", "/docs/export", "/docs/mcp", "/docs/media-export"].includes(route)
+        ? new Date("2026-12-10T00:00:00.000Z")
+        : undefined,
       changeFrequency: "weekly" as const,
       priority: route === "/docs" ? 0.9 : 0.7,
     })),

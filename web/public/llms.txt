@@ -4,7 +4,7 @@ site_name: RAV
 site_url: https://forge.mograph.life/apps/rav/
 canonical_url: https://forge.mograph.life/apps/rav/
 owner: IVG Design
-last_updated: 2026-09-28
+last_updated: 2026-12-10
 language: en
 
 ## Purpose
@@ -53,3 +53,11 @@ RAV is a standalone desktop app for inspecting, debugging, testing, and exportin
 - ai policy: https://forge.mograph.life/apps/rav/ai.txt
 - ai feed: https://forge.mograph.life/apps/rav/ai-feed.json
 - agents guide: https://forge.mograph.life/apps/rav/agents.md
+
+## Runtime compatibility and analysis
+- Source documentation version: 2.5.10. GitHub Releases is the authority for the current public version and download availability.
+- Compatibility target: Canvas and WebGL2 2.59.0, C++ commit d3761b102225 (untagged), file format 7.6. Threaded WebGL2, WebGPU, and the C++ canary use separate host modes.
+- Full file inspection and analysis reports retain authored runtime values, stable resource references, and static/keyed-font usage; serialized properties are not additional public Web or Luau APIs.
+- Latest (auto), explicit pins, the 2.39.2 discovery fallback, and 2.34.0 scripting minimum retain their existing selection policy.
+
+In signed Web 2.59.0 browser tests, both renderers passed the scripted Transition blend. WebGL2 passed green modulation and opaque-background compositing at half opacity in direct and shared contexts. Canvas2D preserved opacity but did not apply nonidentity renderer color on the fixture.

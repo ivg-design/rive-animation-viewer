@@ -1,5 +1,5 @@
 import { buildDemoBundlePayload } from './demo-payload.js';
-import { prepareRuntimeWasm as prepareEmbeddedRuntimeWasm } from './runtime-wasm.js';
+import * as embeddedRuntime from './runtime-wasm.js';
 export { arrayBufferToBase64, resolveExportStateMachines, buildDemoBundlePayload } from './demo-payload.js';
 import { controlSelectionScopesMatch, createSourceScope, sourceScopesMatch } from '../../rive/inspection/source-scope.js';
 import {
@@ -36,7 +36,8 @@ export function createDemoExportController({
     getLayoutStateSnapshot = () => ({}),
     getRiveInstance = () => null,
     getRuntimeAsset = () => null,
-    prepareRuntimeWasm = prepareEmbeddedRuntimeWasm,
+    prepareRuntimeWasm = embeddedRuntime.prepareRuntimeWasm,
+    prepareRuntimeWasmFallback = embeddedRuntime.prepareRuntimeWasmFallback,
     getRuntimeVersionToken = () => 'latest',
     getSelectedControlKeys = () => null,
     getCanvasBackgroundStateSnapshot = () => ({}),
@@ -183,6 +184,7 @@ export function createDemoExportController({
         }
 
         const runtimeWasmBase64 = embedRuntime ? await prepareRuntimeWasm(runtimeName, runtimeAsset) : null;
+        const runtimeWasmFallbackBase64 = embedRuntime ? await prepareRuntimeWasmFallback(runtimeName, runtimeAsset) : null;
         assertCurrent();
 
         const selectedRuntimeSemver = runtimeAsset.version || getEffectiveRuntimeVersionToken(getRuntimeVersionToken());
@@ -259,6 +261,7 @@ export function createDemoExportController({
             runtimeName,
             runtimeScript: runtimeAsset.text,
             runtimeWasmBase64,
+            runtimeWasmFallbackBase64,
             runtimeVersion: selectedRuntimeSemver,
             stateMachines: descriptor.stateMachines,
             canvasBackgroundState: getCanvasBackgroundStateSnapshot(),

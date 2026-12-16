@@ -66,6 +66,7 @@ export function createControllerStack({
             getCurrentFileName,
             getCurrentFileSourcePath,
             getCurrentFileSizeBytes,
+            getPresentedFile: () => platformStack?.fileSessionController?.getPresentedFile() ?? null,
             getCurrentCanvasSizing,
             getCurrentMcpPort,
             getCurrentRuntime,
@@ -164,6 +165,7 @@ export function createControllerStack({
             getRenderSurfaceCanonicalState: () => platformStack?.renderSurfaceController?.getCanonicalState?.() || null,
             getCanonicalSourceScope: () => platformStack?.renderSurfaceController?.getCanonicalSourceScope?.() || null,
             inspectFile: runtimeStack.inspectionController.inspect,
+            onArtboardPresentation: () => platformStack?.fileSessionController?.presentStagedFile(),
             getInspectionMetadata: runtimeStack.inspectionController.getMetadata,
             getControlSourceScope: () => isTauriEnvironment()
                 ? platformStack?.renderSurfaceController?.getSourceScope?.() || null
@@ -259,6 +261,7 @@ export function createControllerStack({
             resetToDefaultArtboard: riveStack.resetToDefaultArtboard,
             resetVmInputControls: riveStack.resetVmInputControls,
             restoreFileSessionUi: () => {
+                riveStack.cancelArtboardPresentation();
                 const canonicalState = platformStack?.renderSurfaceController?.getCanonicalState?.();
                 if (canonicalState) {
                     riveStack.syncArtboardStateFromCanonical?.(canonicalState);

@@ -352,8 +352,8 @@ describe('ui regression smoke', () => {
         expect(riveLoader).toContain('fit: resolveRiveLayoutFit(rive, currentLayoutFit)');
         expect(riveLoader).toContain('alignment: resolveRiveLayoutAlignment(rive, currentLayoutAlignment)');
         expect(bootstrap).toContain('scheduleCanvasViewportAlignment');
-        expect(bootstrap).toContain('container.scrollLeft = offsets.left;');
-        expect(bootstrap).toContain('container.scrollTop = offsets.top;');
+        expect(bootstrap).toContain('container.scrollLeft = 0;');
+        expect(bootstrap).toContain('container.scrollTop = 0;');
         expect(bootstrap).toContain('currentControlSnapshot = JSON.parse(JSON.stringify(resetSnapshot));');
         expect(bootstrap).toContain('riveInstance.reset(resetParams);');
         expect(riveLoader).toContain('applyControlSnapshot(currentControlSnapshot);');

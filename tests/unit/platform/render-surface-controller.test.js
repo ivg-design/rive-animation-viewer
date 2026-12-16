@@ -1,3 +1,4 @@
+import { beginRenderSurfaceHandoff } from '../../../src/app/platform/render-surface/visibility.js';
 import {
     createRenderSurfaceController,
     measureRenderSurfaceBounds,
@@ -840,6 +841,46 @@ describe('platform/render-surface/controller', () => {
         harness.controller.dispose();
     });
 
+    it('paints neutral Properties before native reveal and preserves the layout for the committed controls', async () => {
+        const panel = document.createElement('div');
+        panel.id = 'vm-controls-panel';
+        const notice = document.createElement('p');
+        notice.id = 'render-surface-handoff';
+        notice.hidden = true;
+        panel.append(notice);
+        document.body.append(panel);
+        const frames = [];
+        const requestFrame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+            frames.push(callback);
+            return frames.length;
+        });
+        const handoff = beginRenderSurfaceHandoff(document, { replacingFile: true });
+        try {
+            expect(document.documentElement.dataset.ravSurfaceHandoff).toBe('file');
+            expect(notice.hidden).toBe(false);
+            const ready = vi.fn();
+            handoff.painted.then(ready);
+            frames.shift()(16);
+            await Promise.resolve();
+            expect(ready).not.toHaveBeenCalled();
+            frames.shift()(32);
+            await expect(handoff.painted).resolves.toBe(true);
+            expect(notice.hidden).toBe(false);
+            const committed = handoff.committed();
+            frames.shift()(48);
+            expect(notice.hidden).toBe(false);
+            frames.shift()(64);
+            await expect(committed).resolves.toBe(true);
+            handoff.finish();
+            expect(notice.hidden).toBe(true);
+            expect(document.documentElement.dataset.ravSurfaceHandoff).toBeUndefined();
+        } finally {
+            handoff.finish();
+            requestFrame.mockRestore();
+            panel.remove();
+        }
+    });
+
     it('publishes only active canonical state while a replacement stages', async () => {
         const harness = createHarness({ renderSurfaceContexts: ['a', 'b'].map((sourceIdentity) => ({
             currentFileName: `${sourceIdentity}.riv`, payload: { file_name: `${sourceIdentity}.riv` },
@@ -862,7 +903,8 @@ describe('platform/render-surface/controller', () => {
         await harness.eventHandlers.get('render-surface:loaded')({ payload: { firstFrame: true, sessionId: firstSession } });
         await expect(firstLoad).resolves.toBe(true);
         expect(published).toEqual(['A']);
-        expect(publishedScopes[0]).toMatchObject({ active: null,
+        expect(publishedScopes[0]).toMatchObject({
+            active: { sourceIdentity: 'a', runtimeKey: 'webgl2@2.42.0', sessionId: firstSession },
             canonical: { sourceIdentity: 'a', runtimeKey: 'webgl2@2.42.0', sessionId: firstSession } });
 
         harness.invoke.mockClear();
@@ -879,10 +921,9 @@ describe('platform/render-surface/controller', () => {
         await harness.eventHandlers.get('render-surface:loaded')({ payload: { firstFrame: true, sessionId: secondSession } });
         await expect(secondLoad).resolves.toBe(true);
         expect(published).toEqual(['A', 'A-live', 'B']);
-        // Baseline publication precedes the outer active-session commit. Its
-        // scope must already identify B, so the host can accept B's selection.
+        // Properties receives the baseline only after B owns native and command authority.
         expect(publishedScopes[2]).toMatchObject({
-            active: { sourceIdentity: 'a', sessionId: firstSession },
+            active: { sourceIdentity: 'b', sessionId: secondSession },
             canonical: { sourceIdentity: 'b', runtimeKey: 'webgl2@2.42.0', sessionId: secondSession },
         });
 

@@ -39,7 +39,7 @@ var RavMediaInteractions = (function () {
         return input.map(function (operation, index) {
             object(operation, 'Interaction ' + index);
             var type = operation.type;
-            var allowed = type === 'pointer' ? ['at_seconds', 'type', 'event', 'x', 'y', 'id', 'buttons']
+            var allowed = type === 'pointer' ? ['at_seconds', 'type', 'event', 'x', 'y', 'id', 'button', 'buttons']
                 : type === 'vm-set' ? ['at_seconds', 'type', 'descriptor', 'value', 'bytes', 'label']
                     : ['at_seconds', 'type', 'descriptor'];
             fields(operation, allowed, 'Interaction ' + index);
@@ -54,8 +54,10 @@ var RavMediaInteractions = (function () {
                     if (!Number.isFinite(operation[axis]) || operation[axis] < 0 || operation[axis] > 1) throw new Error('Pointer coordinates must be in 0–1.');
                 });
                 if (own(operation, 'id') && operation.id !== 0) throw new Error('Only mouse pointer id 0 is supported.');
+                if (own(operation, 'button') && (!Number.isInteger(operation.button) || operation.button < 0 || operation.button > 2)) throw new Error('Invalid mouse button.');
                 if (own(operation, 'buttons') && (!Number.isInteger(operation.buttons) || operation.buttons < 0 || operation.buttons > 65535)) throw new Error('Invalid mouse buttons bitmask.');
                 return Object.assign(result, { event: operation.event, x: operation.x, y: operation.y, id: 0 },
+                    operation.button == null ? {} : { button: operation.button },
                     operation.buttons == null ? {} : { buttons: operation.buttons });
             }
             result.descriptor = descriptor(operation.descriptor, type === 'vm-trigger' ? 'trigger' : null);
@@ -206,7 +208,7 @@ async function prepareRenderSurfaceInteractionSchedule(interactions, options, pr
         var schedule = RavMediaInteractions.create(normalized, {
             duration_seconds: options.duration_seconds, isCurrent: isCurrent,
             apply: function (op, index) {
-                if (op.type === 'pointer') return dispatchRenderSurfacePointer({ type: op.event, x: op.x, y: op.y, id: 0, buttons: op.buttons }, true);
+                if (op.type === 'pointer') return dispatchRenderSurfacePointer({ type: op.event, x: op.x, y: op.y, id: 0, ...(op.button == null ? {} : { button: op.button }), buttons: op.buttons }, true);
                 var descriptor = op.descriptor;
                 var accessor = resolveControlAccessor(descriptor) || preparedAccessors.get(index);
                 if (descriptor.kind === 'image') {

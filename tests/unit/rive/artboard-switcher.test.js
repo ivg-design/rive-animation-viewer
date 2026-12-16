@@ -15,6 +15,7 @@ function createElements() {
     const vmInstanceSelect = document.createElement('select');
     const artboardResetBtn = document.createElement('button');
     const artboardSwitcherCount = document.createElement('span');
+    const artboardSelectionSummary = document.createElement('span');
 
     document.body.append(
         artboardSwitcher,
@@ -31,6 +32,7 @@ function createElements() {
         artboardSelect,
         artboardSwitcher,
         artboardSwitcherCount,
+        artboardSelectionSummary,
         playbackSelect,
         vmInstanceRow,
         vmInstanceSelect,
@@ -64,6 +66,7 @@ function createHarness(overrides = {}) {
         getCurrentFileName: () => currentFileName,
         getCurrentFileUrl: () => currentFileUrl,
         getRiveInstance: () => riveInstance,
+        getRenderSurfaceCanonicalState: overrides.getRenderSurfaceCanonicalState,
         isAuthoritativeChildMode: overrides.isAuthoritativeChildMode ?? (() => false),
         setTimeoutFn: overrides.setTimeoutFn ?? ((callback) => {
             callback();
@@ -1062,6 +1065,62 @@ describe('rive/artboard-switcher', () => {
         });
         loadOptions.onLoaded();
         await switchToB;
+    });
+
+    it('keeps Properties on the visible artboard until the staged session owns presentation', async () => {
+        const elements = createElements();
+        const first = { sessionId: 'first', artboard: 'A', playback: { name: 'Idle', type: 'animation' } };
+        const next = { sessionId: 'next', artboard: 'B', playback: { name: 'Main', type: 'stateMachine' } };
+        let canonical = first;
+        let pendingLoad;
+        const harness = createHarness({
+            callbacks: {
+                loadRiveAnimation: vi.fn(async (_url, _name, options) => { pendingLoad = options; }),
+            },
+            elements,
+            getRenderSurfaceCanonicalState: () => canonical,
+            isAuthoritativeChildMode: () => true,
+            riveInstance: {
+                contents: {
+                    artboards: [
+                        { name: 'A', animations: ['Idle'], stateMachines: [] },
+                        { name: 'B', animations: [], stateMachines: ['Main'] },
+                    ],
+                },
+            },
+        });
+        const { controller } = harness;
+        controller.syncStateFromCanonical(first);
+        controller.populateArtboardSwitcher();
+        controller.setupArtboardSwitcher();
+
+        elements.artboardSelect.focus();
+        elements.artboardSelect.value = 'B';
+        elements.artboardSelect.dispatchEvent(new Event('change'));
+        expect(elements.artboardSelect.value).toBe('A');
+        expect(harness.callbacks.loadRiveAnimation).toHaveBeenCalledWith(
+            'blob:demo', 'demo.riv', expect.objectContaining({
+                configOverrides: expect.objectContaining({ artboard: 'B', stateMachines: 'Main' }),
+            }),
+        );
+        controller.syncStateFromConfig({ artboard: 'B', configuredStateMachines: ['Main'], deferPresentation: true });
+        controller.syncStateAfterLoad(null, { artboard: 'B', stateMachines: ['Main'] }, { deferPresentation: true });
+        expect(controller.getStateSnapshot().currentArtboard).toBe('B');
+        expect(elements.artboardSelect.value).toBe('A');
+        expect(elements.playbackSelect.value).toBe('anim:Idle');
+        expect(elements.artboardSelectionSummary.textContent).toContain('Idle');
+
+        canonical = next;
+        document.dispatchEvent(new CustomEvent('rav:render-surface-state', { detail: next }));
+        expect(elements.artboardSelect.value).toBe('A');
+        controller.completeArtboardPresentation();
+        expect(elements.artboardSelect.value).toBe('B');
+        expect(elements.playbackSelect.value).toBe('sm:Main');
+        expect(elements.artboardSelectionSummary.textContent).toContain('Main');
+
+        pendingLoad.onLoaded();
+        await Promise.resolve();
+        elements.artboardSelect.blur();
     });
 
     it('settles artboard, timeline, and ViewModel switches only after onLoaded', async () => {

@@ -16,8 +16,12 @@ export function createRenderSurfaceLoadTracker({ isStillStaged, onTimeout, timeo
         }, timeoutMs);
     }
 
-    function begin(generation, sessionId) {
-        return new Promise((resolve) => { pending = { generation, resolve, sessionId }; });
+    function begin(generation, sessionId, onPresentation) {
+        return new Promise((resolve) => { pending = { generation, resolve, sessionId, onPresentation }; });
+    }
+
+    function present(sessionId) {
+        if (pending?.sessionId === sessionId) pending.onPresentation?.();
     }
 
     function settle(sessionId, result) {
@@ -32,5 +36,5 @@ export function createRenderSurfaceLoadTracker({ isStillStaged, onTimeout, timeo
         if (pending) settle(pending.sessionId, result);
     }
 
-    return { armTimeout, begin, clearTimeout, dispose, getPending: () => pending, settle };
+    return { armTimeout, begin, clearTimeout, dispose, getPending: () => pending, present, settle };
 }

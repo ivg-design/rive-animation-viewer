@@ -158,6 +158,7 @@ pub fn build_demo_html(payload: &DemoBundlePayload) -> Result<String, serde_json
       "runtimeName": payload.runtime_name,
       "runtimeVersion": payload.runtime_version,
       "runtimeWasmBase64": payload.runtime_wasm_base64,
+      "runtimeWasmFallbackBase64": payload.runtime_wasm_fallback_base64,
       "animationBase64": payload.animation_base64,
       "autoplay": payload.autoplay,
       "enableGPUCanvas": payload.enable_gpu_canvas,

@@ -67,7 +67,8 @@ export function createRiveStack({
         getRiveInstance,
         getRenderSurfaceAuthority,
         getRenderSurfaceCanonicalState,
-        getCurrentSourceScope,
+        // The visible VM controls still belong to the active child during a staged load.
+        getCurrentSourceScope: isAuthoritativeChildMode?.() ? getControlSourceScope : getCurrentSourceScope,
         getControlSourceScope,
         pickImageFile: async () => {
             const invoke = getTauriInvoker?.();
@@ -108,6 +109,7 @@ export function createRiveStack({
             initLucideIcons,
             loadRiveAnimation,
             logEvent,
+            onArtboardPresentation: callbacks.onArtboardPresentation,
             requestAuthoritativeCommand,
             resetRiveInstance: (...args) => instanceController?.resetRiveInstance?.(...args) ?? false,
             renderVmInputControls: renderVmInputs,
@@ -125,6 +127,8 @@ export function createRiveStack({
         switchVmInstance,
         syncStateAfterLoad: syncArtboardAfterLoad,
         syncStateFromCanonical: syncArtboardFromCanonical,
+        completeArtboardPresentation,
+        cancelArtboardPresentation,
         syncStateFromConfig: syncArtboardFromConfig,
     } = artboardSwitcherController;
 
@@ -157,6 +161,9 @@ export function createRiveStack({
         callbacks: {
             activateAuthoritativeSurface,
             applyCanvasBackground,
+            completeArtboardPresentation,
+            cancelArtboardPresentation,
+            hasActiveAuthoritativeSurface: () => Boolean(getRenderSurfaceAuthority?.()?.isLoaded),
             detectDefaultStateMachineName: detectDefaultStateMachineNameOverride,
             ensureRuntime,
             inspectFile: callbacks.inspectFile,
@@ -192,6 +199,7 @@ export function createRiveStack({
     return {
         applyVmControlSnapshot,
         captureVmControlSnapshot,
+        cancelArtboardPresentation,
         getArtboardStateSnapshot,
         getChangedVmControlSnapshot,
         getVmSyncDiagnostics,

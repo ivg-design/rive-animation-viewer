@@ -606,6 +606,8 @@ describe('platform/file-session', () => {
     it('rolls back provisional file identity and object URLs when visible activation fails', async () => {
         const elements = createElements();
         const revokeObjectURL = vi.fn();
+        const loadRiveAnimation = vi.fn();
+        const resetArtboardSwitcherState = vi.fn();
         let controller;
         const restoredSnapshots = [];
         const restoreFileSessionUi = vi.fn((restoredState) => {
@@ -626,8 +628,9 @@ describe('platform/file-session', () => {
                     if (command === 'read_riv_file') return 'AQI=';
                     return null;
                 }),
-                loadRiveAnimation: vi.fn().mockRejectedValue(new Error('child first frame rejected')),
-                resetArtboardSwitcherState: vi.fn(),
+                isTauriEnvironment: () => true,
+                loadRiveAnimation,
+                resetArtboardSwitcherState,
                 restoreFileSessionUi,
                 showError: vi.fn(),
             },
@@ -646,9 +649,19 @@ describe('platform/file-session', () => {
             sourcePath: '/tmp/original.riv',
         });
 
-        await controller.loadRivFromPath('/tmp/replacement.riv');
+        let rejectLoad;
+        loadRiveAnimation.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectLoad = reject; }));
+        const replacement = controller.loadRivFromPath('/tmp/replacement.riv');
+        await vi.waitFor(() => expect(rejectLoad).toBeTypeOf('function'));
+        expect(controller.getCurrentFileName()).toBe('replacement.riv');
+        expect(controller.getPresentedFile().name).toBe('original.riv');
+        expect(resetArtboardSwitcherState).toHaveBeenLastCalledWith({ deferPresentation: true });
+        expect(revokeObjectURL).not.toHaveBeenCalled();
+        rejectLoad(new Error('child first frame rejected'));
+        await replacement;
 
         expect(controller.getCurrentFileName()).toBe('original.riv');
+        expect(controller.getPresentedFile().name).toBe('original.riv');
         expect(controller.getCurrentFileUrl()).toBe('blob:original');
         expect(controller.getCurrentFileBuffer()).toBe(originalBuffer);
         expect(controller.getCurrentFileSourcePath()).toBe('/tmp/original.riv');
@@ -667,6 +680,11 @@ describe('platform/file-session', () => {
                 url: 'blob:original',
             },
         }]);
+
+        loadRiveAnimation.mockResolvedValueOnce(undefined);
+        await controller.loadRivFromPath('/tmp/accepted.riv');
+        expect(controller.getPresentedFile().name).toBe('accepted.riv');
+        expect(revokeObjectURL).toHaveBeenCalledWith('blob:original');
     });
 
     it('treats the open-file event as a wake signal and consumes the native queue as the authority', async () => {

@@ -62,6 +62,7 @@ export function createStatusController({
         getCurrentFileName = () => null,
         getCurrentFileSourcePath = () => '',
         getCurrentFileSizeBytes = () => 0,
+        getPresentedFile = () => null,
         getCurrentRuntime = () => 'webgl2',
         getCurrentRuntimeSource = () => '',
         getCurrentRuntimeVersion = () => null,
@@ -162,13 +163,14 @@ export function createStatusController({
     }
 
     function buildHeaderFileMeta() {
-        const currentFileName = getCurrentFileName();
+        const presented = getPresentedFile();
+        const currentFileName = presented ? presented.name : getCurrentFileName();
         if (!currentFileName) {
             return null;
         }
 
-        const currentFileSourcePath = getCurrentFileSourcePath();
-        const sizeLabel = formatByteSize(getCurrentFileSizeBytes());
+        const currentFileSourcePath = presented ? presented.sourcePath : getCurrentFileSourcePath();
+        const sizeLabel = formatByteSize(presented ? presented.sizeBytes : getCurrentFileSizeBytes());
         const { directoryLabel, fileLabel } = splitDirectoryAndFileLabel(
             currentFileSourcePath || currentFileName,
             currentFileName,

@@ -108,7 +108,7 @@ export function createFileSessionController({
         };
     }
 
-    function applyFileState(state) {
+    function applyFileState(state, { publish = true } = {}) {
         currentFileBuffer = state.buffer;
         currentFileMimeType = state.mimeType;
         currentFileName = state.name;
@@ -117,8 +117,10 @@ export function createFileSessionController({
         currentFileSourcePath = state.sourcePath;
         currentFileUrl = state.url;
         lastObjectUrl = state.objectUrl;
-        updateFileTriggerButton(state.name ? 'loaded' : 'empty', state.name);
-        refreshInfoStrip();
+        if (publish) {
+            updateFileTriggerButton(state.name ? 'loaded' : 'empty', state.name);
+            refreshInfoStrip();
+        }
     }
 
     function stageCurrentFile(url, name, isObjectUrl = false, buffer, mimeType, fileSizeBytes, metadata = {}) {
@@ -136,11 +138,18 @@ export function createFileSessionController({
             url,
         };
         let settled = false;
-        applyFileState(staged);
-        resetArtboardSwitcherState();
+        const deferPresentation = isTauriEnvironment();
         const transaction = {
+            presentedFile: deferPresentation ? previous : null,
+            present() {
+                if (!transaction.presentedFile) return;
+                transaction.presentedFile = null;
+                updateFileTriggerButton(staged.name ? 'loaded' : 'empty', staged.name);
+                refreshInfoStrip();
+            },
             commit() {
                 if (settled || stagedFileTransaction !== transaction) return false;
+                transaction.present();
                 settled = true;
                 stagedFileTransaction = null;
                 if (previous.objectUrl && previous.objectUrl !== staged.objectUrl) {
@@ -162,6 +171,8 @@ export function createFileSessionController({
             id: transactionId,
         };
         stagedFileTransaction = transaction;
+        applyFileState(staged, { publish: !deferPresentation });
+        resetArtboardSwitcherState({ deferPresentation });
         return transaction;
     }
 
@@ -303,6 +314,8 @@ export function createFileSessionController({
     }
 
     return {
+        getPresentedFile: () => stagedFileTransaction?.presentedFile ?? captureFileState(),
+        presentStagedFile: () => stagedFileTransaction?.present(),
         checkOpenedFile: openedFileQueue.drain,
         clearCurrentFile,
         dispose,

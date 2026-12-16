@@ -116,6 +116,9 @@
 .event-log-panel { grid-row: 4; }
 
 #canvas-container.canvas-container-fixed-size {
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
     overflow: auto;
 }
 
@@ -123,6 +126,7 @@
     width: auto;
     height: auto;
     flex: none;
+    margin: auto;
     max-width: none;
     max-height: none;
 }

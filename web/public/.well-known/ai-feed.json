@@ -1,13 +1,12 @@
 {
   "version": "1.1",
-  "generatedAt": "2026-09-14",
+  "generatedAt": "2026-12-10",
   "project": "RAV",
   "canonical": "https://forge.mograph.life/apps/rav/",
   "releaseStatus": {
-    "version": "2.5.6",
-    "status": "public",
-    "public": true,
-    "note": "RAV 2.5.6 is the current public release. It adds ProRes 4444 and PNG/JPG image-sequence export, a GPU Canvas toggle, parse-once file inspection, and render-rate ViewModel readouts; legacy state-machine input controls and their two MCP tools are removed, for 55 tools total."
+    "sourceVersion": "2.5.10",
+    "publicReleaseAuthority": "https://github.com/ivg-design/rive-animation-viewer/releases/latest",
+    "note": "RAV 2.5.10 source documentation. Resolve current availability from GitHub Releases. Compatibility target: Canvas and WebGL2 2.59.0, C++ commit d3761b102225 (untagged), file format 7.6. The bundled parser is 2.5.17, with rfa 0.3.1 for analysis reports."
   },
   "entities": [
     {

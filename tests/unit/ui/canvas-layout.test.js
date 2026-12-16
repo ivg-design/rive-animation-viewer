@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { buildCenteredCanvasScrollOffsets } from '../../../src/app/core/canvas-sizing.js';
+import { createInstanceCanvasPresentationController } from '../../../src/app/rive/instance/canvas-presentation.js';
 
 const workspaceCss = readFileSync(
     path.join(process.cwd(), 'styles', '03-workspace.css'),
@@ -27,20 +27,20 @@ function createFixedCanvasLayout({
         clientWidth: { configurable: true, value: containerWidth },
         clientHeight: { configurable: true, value: containerHeight },
     });
-    canvas.style.width = `${canvasWidth}px`;
-    canvas.style.height = `${canvasHeight}px`;
+    container.scrollLeft = 200;
+    container.scrollTop = 100;
+    createInstanceCanvasPresentationController({
+        elements: { canvasContainer: container },
+        getCurrentCanvasSizing: () => ({ mode: 'fixed', width: canvasWidth, height: canvasHeight }),
+        windowRef: { requestAnimationFrame: callback => callback() },
+    }).resizeCanvas(canvas);
 
     return {
         canvas,
         canvasStyle: getComputedStyle(canvas),
         container,
         containerStyle: getComputedStyle(container),
-        offsets: buildCenteredCanvasScrollOffsets({
-            containerWidth,
-            containerHeight,
-            contentWidth: canvasWidth,
-            contentHeight: canvasHeight,
-        }),
+        offsets: { left: container.scrollLeft, top: container.scrollTop },
     };
 }
 
@@ -64,7 +64,7 @@ describe('fixed canvas layout', () => {
         expect(layout.offsets).toEqual({ left: 0, top: 0 });
     });
 
-    it('keeps a larger canvas scroll-origin-safe while JS selects its centered viewport', () => {
+    it('starts a larger canvas at its authored top-left while retaining safe auto margins', () => {
         const layout = createFixedCanvasLayout({
             containerWidth: 900,
             containerHeight: 600,
@@ -77,7 +77,7 @@ describe('fixed canvas layout', () => {
         expect(layout.containerStyle.alignItems).toBe('flex-start');
         expect(layout.canvasStyle.marginTop).toBe('auto');
         expect(layout.canvasStyle.marginLeft).toBe('auto');
-        expect(layout.offsets).toEqual({ left: 350, top: 150 });
+        expect(layout.offsets).toEqual({ left: 0, top: 0 });
         expect(layout.offsets.left).toBeLessThanOrEqual(1600 - 900);
         expect(layout.offsets.top).toBeLessThanOrEqual(900 - 600);
     });

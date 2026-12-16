@@ -1,9 +1,13 @@
-use anyhow::{Context, Result};
+use anyhow::{anyhow, Context, Result};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
-use tokio::net::TcpListener;
+use std::time::Duration;
+use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc;
-use tokio_tungstenite::{accept_async, connect_async, tungstenite::Message};
+use tokio::time::timeout;
+use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request};
+use tokio_tungstenite::tungstenite::http::{header, StatusCode};
+use tokio_tungstenite::{accept_hdr_async, connect_async, tungstenite::Message, WebSocketStream};
 
 use crate::bridge::Bridge;
 use crate::support::constants::RECONNECT_DELAY_MS;
@@ -40,11 +44,98 @@ fn parse_bridge_peer_role(message: &Value) -> Option<BridgePeerRole> {
     }
 }
 
+const ISOLATED_DEV_PORT: u16 = 9278;
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
+
+#[derive(Clone, Copy)]
+enum BridgeOrigin {
+    NativeClient,
+    PackagedApp,
+    DevPreview,
+}
+
+impl BridgeOrigin {
+    fn authorize(self, role: BridgePeerRole) -> Option<BridgePeerRole> {
+        match (self, role) {
+            (Self::NativeClient, BridgePeerRole::Client) => Some(role),
+            (Self::PackagedApp, BridgePeerRole::App(_)) => Some(role),
+            // A browser and a Tauri dev window can share the dev server's origin.
+            // Neither gets priority over a packaged app based on a claimed kind.
+            (Self::DevPreview, BridgePeerRole::App(_)) => {
+                Some(BridgePeerRole::App(AppPeerKind::Browser))
+            }
+            _ => None,
+        }
+    }
+}
+
+fn bridge_origin(request: &Request, port: u16, allow_dev_origins: bool) -> Option<BridgeOrigin> {
+    let mut hosts = request.headers().get_all(header::HOST).iter();
+    let host = hosts.next()?.to_str().ok()?;
+    if hosts.next().is_some()
+        || (host != format!("127.0.0.1:{port}") && host != format!("localhost:{port}"))
+    {
+        return None;
+    }
+
+    let mut origins = request.headers().get_all(header::ORIGIN).iter();
+    let Some(origin) = origins.next() else {
+        return Some(BridgeOrigin::NativeClient);
+    };
+    if origins.next().is_some() {
+        return None;
+    }
+    match origin.to_str().ok()? {
+        "tauri://localhost" | "http://tauri.localhost" | "https://tauri.localhost" => {
+            Some(BridgeOrigin::PackagedApp)
+        }
+        "http://localhost:1420"
+        | "http://127.0.0.1:1420"
+        | "http://localhost:1421"
+        | "http://127.0.0.1:1421"
+            if allow_dev_origins =>
+        {
+            Some(BridgeOrigin::DevPreview)
+        }
+        _ => None,
+    }
+}
+
+async fn accept_bridge_peer(
+    stream: TcpStream,
+    port: u16,
+) -> Result<(WebSocketStream<TcpStream>, BridgePeerRole)> {
+    let mut origin = None;
+    let mut socket = accept_hdr_async(stream, |request: &Request, response| {
+        let allow_dev_origins = cfg!(debug_assertions) || port == ISOLATED_DEV_PORT;
+        origin = bridge_origin(request, port, allow_dev_origins);
+        if origin.is_none() {
+            let mut rejection = ErrorResponse::default();
+            *rejection.status_mut() = StatusCode::FORBIDDEN;
+            return Err(rejection);
+        }
+        Ok(response)
+    })
+    .await
+    .context("bridge upgrade refused")?;
+
+    let hello = match socket.next().await {
+        Some(Ok(Message::Text(text))) => serde_json::from_str::<Value>(&text)?,
+        Some(Ok(Message::Binary(bytes))) => serde_json::from_slice::<Value>(&bytes)?,
+        _ => return Err(anyhow!("bridge peer did not send a valid handshake")),
+    };
+    let role = parse_bridge_peer_role(&hello)
+        .and_then(|role| origin.and_then(|origin| origin.authorize(role)))
+        .ok_or_else(|| anyhow!("bridge peer role is not permitted for this origin"))?;
+    Ok((socket, role))
+}
+
 pub async fn run_websocket_bridge(bridge: Bridge, ws_port: u16) -> Result<()> {
     let listener = TcpListener::bind(("127.0.0.1", ws_port))
         .await
         .with_context(|| format!("failed to bind WebSocket bridge on 127.0.0.1:{ws_port}"))?;
 
+    let ws_port = listener.local_addr()?.port();
     eprintln!("[rav-mcp] WebSocket bridge listening on ws://127.0.0.1:{ws_port}");
 
     loop {
@@ -52,37 +143,21 @@ pub async fn run_websocket_bridge(bridge: Bridge, ws_port: u16) -> Result<()> {
         let bridge_clone = bridge.clone();
 
         tokio::spawn(async move {
-            let websocket = match accept_async(stream).await {
-                Ok(websocket) => websocket,
-                Err(error) => {
-                    eprintln!("[rav-mcp] WebSocket handshake failed: {error}");
-                    return;
-                }
-            };
+            let (websocket, role) =
+                match timeout(HANDSHAKE_TIMEOUT, accept_bridge_peer(stream, ws_port)).await {
+                    Ok(Ok(peer)) => peer,
+                    Ok(Err(error)) => {
+                        eprintln!("[rav-mcp] WebSocket handshake failed: {error}");
+                        return;
+                    }
+                    Err(_) => {
+                        eprintln!("[rav-mcp] WebSocket handshake timed out");
+                        return;
+                    }
+                };
 
             let (mut sink, mut stream) = websocket.split();
             let (tx, mut rx) = mpsc::unbounded_channel::<String>();
-            let Some(first_message) = stream.next().await else {
-                return;
-            };
-            let first_value = match first_message {
-                Ok(Message::Text(text)) => serde_json::from_str::<Value>(&text).ok(),
-                Ok(Message::Binary(bytes)) => serde_json::from_slice::<Value>(&bytes).ok(),
-                Ok(Message::Close(_)) => None,
-                Ok(_) => None,
-                Err(error) => {
-                    eprintln!("[rav-mcp] WebSocket error before handshake: {error}");
-                    None
-                }
-            };
-            let Some(first_value) = first_value else {
-                eprintln!("[rav-mcp] Bridge peer disconnected before handshake");
-                return;
-            };
-            let Some(role) = parse_bridge_peer_role(&first_value) else {
-                eprintln!("[rav-mcp] Bridge peer did not send a valid handshake");
-                return;
-            };
             let connection_id = bridge_clone.register_bridge_peer(role, tx.clone()).await;
 
             match role {
@@ -237,22 +312,4 @@ pub async fn run_websocket_client_bridge(bridge: Bridge, ws_port: u16) -> Result
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn app_handshake_keeps_legacy_clients_below_explicit_desktop() {
-        assert!(matches!(
-            parse_bridge_peer_role(&json!({ "bridgeHello": "rav-app" })),
-            Some(BridgePeerRole::App(AppPeerKind::Legacy))
-        ));
-        assert!(matches!(
-            parse_bridge_peer_role(&json!({ "bridgeHello": "rav-app", "appKind": "browser" })),
-            Some(BridgePeerRole::App(AppPeerKind::Browser))
-        ));
-        assert!(matches!(
-            parse_bridge_peer_role(&json!({ "bridgeHello": "rav-app", "appKind": "desktop" })),
-            Some(BridgePeerRole::App(AppPeerKind::Desktop))
-        ));
-    }
-}
+mod tests;

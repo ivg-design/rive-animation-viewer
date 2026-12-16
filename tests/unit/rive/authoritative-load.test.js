@@ -1,16 +1,20 @@
 import { loadAuthoritativeRiveSurface } from '../../../src/app/rive/instances/authoritative-load.js';
 
 function harness({ editorConfig = {}, overrides = null, detected = 'Main SM', activated = true, metadata = null, current = true } = {}) {
-    const calls = { detect: [], fromConfig: [], afterLoad: [], populate: 0, activate: [] };
+    const calls = { detect: [], fromConfig: [], afterLoad: [], presented: [], activate: [] };
     const result = loadAuthoritativeRiveSurface({
-        activateAuthoritativeSurface: async (options) => { calls.activate.push(options); return activated; },
+        activateAuthoritativeSurface: async ({ autoplay, onPresentation }) => {
+            calls.activate.push({ autoplay });
+            if (activated) onPresentation();
+            return activated;
+        },
         configOverrides: overrides,
         detectDefaultStateMachineName: async (runtime, options) => { calls.detect.push({ runtime, options }); return detected; },
         fileBuffer: new ArrayBuffer(2), fileName: 'demo.riv', fileUrl: 'blob:demo', forceAutoplay: false,
         getEditorConfig: () => editorConfig,
         inspectionMetadata: metadata ?? { artboards: [{ name: 'Intro' }, { name: 'Main', isDefault: true }] },
         isCurrentLoad: () => current,
-        populateArtboardSwitcher: () => { calls.populate += 1; },
+        completeArtboardPresentation: (result) => calls.presented.push(result),
         runtimeAsset: { id: 'asset' }, runtimeVersion: '2.42.1',
         syncArtboardStateAfterLoad: (instance, config) => calls.afterLoad.push({ instance, config }),
         syncArtboardStateFromConfig: (state) => calls.fromConfig.push(state),
@@ -25,7 +29,7 @@ describe('authoritative desktop load', () => {
         expect(h.calls.detect[0].options).toMatchObject({ artboardName: 'Main', fileUrl: 'blob:demo' });
         expect(h.calls.fromConfig[0]).toMatchObject({ artboard: 'Main', configuredStateMachines: ['Main SM'], hasConfiguredAnimation: false });
         expect(h.calls.afterLoad[0].instance).toBeNull();
-        expect(h.calls.populate).toBe(1);
+        expect(h.calls.presented).toEqual([{ acceptRequested: true }]);
         expect(h.calls.activate).toEqual([{ autoplay: true }]);
     });
     it('honours explicit selection overrides, drops the conflicting editor selection, and does not detect', async () => {
@@ -46,6 +50,8 @@ describe('authoritative desktop load', () => {
         expect(stale.calls.activate).toEqual([]);
     });
     it('fails when the playback surface does not activate', async () => {
-        await expect(harness({ activated: false }).result).rejects.toThrow('did not complete activation');
+        const failed = harness({ activated: false });
+        await expect(failed.result).rejects.toThrow('did not complete activation');
+        expect(failed.calls.presented).toEqual([]);
     });
 });

@@ -88,12 +88,12 @@ export function createMcpSetupController({
             toggle.setAttribute('aria-pressed', String(enabled));
             toggle.title = enabled
                 ? 'MCP clients can run JavaScript and apply editor code.'
-                : 'MCP clients are limited to read-only and safe control tools.';
+                : 'Running JavaScript and applying editor code require Script Access.';
         }
         if (note) {
             note.textContent = enabled
                 ? 'MCP script access is enabled. Agents can run JavaScript with rav_eval, rav_console_exec, and rav_apply_code.'
-                : 'Read-only MCP mode. Enable this to allow MCP clients to run JavaScript with rav_eval, rav_console_exec, and rav_apply_code.';
+                : 'Script execution is off. Connected MCP clients can still read the console and replace draft code.';
         }
     }
 

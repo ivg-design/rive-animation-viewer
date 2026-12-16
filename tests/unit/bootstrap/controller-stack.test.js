@@ -197,6 +197,7 @@ describe('bootstrap/controller-stack', () => {
         const refreshInfoStrip = vi.fn();
         const updateInfo = vi.fn();
         const syncArtboardStateFromCanonical = vi.fn();
+        const cancelArtboardPresentation = vi.fn();
         const populateArtboardSwitcher = vi.fn();
         const renderVmInputControls = vi.fn();
         const canonicalState = {
@@ -216,6 +217,7 @@ describe('bootstrap/controller-stack', () => {
         }));
         createRiveStack.mockReturnValue({
             ...createDefaultRiveStack(),
+            cancelArtboardPresentation,
             getArtboardStateSnapshot,
             populateArtboardSwitcher,
             renderVmInputControls,
@@ -260,6 +262,7 @@ describe('bootstrap/controller-stack', () => {
         const platformStackArgs = createPlatformStack.mock.calls[0][0];
         platformStackArgs.callbacks.restoreFileSessionUi();
 
+        expect(cancelArtboardPresentation).toHaveBeenCalledBefore(syncArtboardStateFromCanonical);
         expect(syncArtboardStateFromCanonical).toHaveBeenCalledWith(canonicalState);
         expect(populateArtboardSwitcher).toHaveBeenCalledOnce();
         expect(renderVmInputControls).toHaveBeenCalledOnce();

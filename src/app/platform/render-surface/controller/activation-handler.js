@@ -1,6 +1,7 @@
 import { prepareAndActivateRenderSurface } from '../activation/transaction.js';
 import { setRenderSurfaceFpsState } from '../fps-indicator.js';
 import { RENDER_SURFACE_PROTOCOL_VERSION } from '../protocol.js';
+import { beginRenderSurfaceHandoff } from '../visibility.js';
 
 const RENDER_QUIESCE_ACK_TIMEOUT_MS = 500;
 let renderingControlSeq = 0;
@@ -54,6 +55,7 @@ export function createRenderSurfaceActivationHandler({
                 || !protocol.matches(event) || !sessionState.isCurrentSession(sessionId)) return true;
             const previousActiveSessionId = sessionState.getActiveSessionId();
             sessionState.setActivatingSessionId(sessionId);
+            let presentationHandoff;
             try {
                 if (event?.payload?.binding?.requested && !event?.payload?.binding?.applied) {
                     const key = String(event.payload.binding.key || 'requested');
@@ -81,6 +83,15 @@ export function createRenderSurfaceActivationHandler({
                     sessionId, activePlayback, replacingActiveSurface
                         && activationCoordinator.canReplaySource(previousActiveSessionId, sessionId),
                 );
+                if (replacingActiveSurface && canReveal()) {
+                    // Start the shell paint while the staged child still needs its
+                    // first frame, canonical controls, and final frame acknowledgements.
+                    const previousSource = activationCoordinator.getSourceScope(previousActiveSessionId);
+                    const nextSource = activationCoordinator.getSourceScope(sessionId);
+                    presentationHandoff = beginRenderSurfaceHandoff(documentRef, {
+                        replacingFile: previousSource?.sourceIdentity !== nextSource?.sourceIdentity,
+                    });
+                }
                 let previousQuiesced = false;
                 // Every rendering-control command carries a strictly increasing
                 // sequence. The child ignores any command older than the newest
@@ -113,7 +124,8 @@ export function createRenderSurfaceActivationHandler({
                             // that candidate before the candidate can be revealed.
                             // If no overlay is open this is an immediate no-op.
                             if (!await invokeQuietly('restack_ui_overlay')) return false;
-                            if (!sessionState.isCurrentSession(sessionId)) return false;
+                            if (presentationHandoff && !await presentationHandoff.painted) return false;
+                            if (sessionState.isDisposed() || !sessionState.isCurrentSession(sessionId)) return false;
                             return invokeQuietly('activate_render_surface', { reveal: canReveal(), sessionId });
                         },
                         flushPendingCommands: replacingActiveSurface
@@ -154,7 +166,7 @@ export function createRenderSurfaceActivationHandler({
                     return true;
                 }
                 const identityCurrent = sessionState.isCurrentSession(sessionId);
-                const protocolActivated = identityCurrent && protocol.activateSession(sessionId);
+                const protocolActivated = identityCurrent && protocol.activateSession(sessionId, { deferPublication: true });
                 const imageScopeCommitted = protocolActivated && imageReplayCache.commitStage(sessionId);
                 if (!protocolActivated || !imageScopeCommitted) {
                     // Native activation is already committed at this point. Never
@@ -172,6 +184,7 @@ export function createRenderSurfaceActivationHandler({
                     loadTracker.settle(sessionId, false);
                     publishAuthorityState();
                     setRenderSurfaceFpsState(documentRef, false);
+                    await invokeQuietly('park_render_surface');
                     void fatalRecovery.handleActiveFailure(sessionId, reason);
                     return true;
                 }
@@ -184,8 +197,14 @@ export function createRenderSurfaceActivationHandler({
                 activationCoordinator.endStage(sessionId, true);
                 fatalRecovery.confirmReplacement(sessionId);
                 sessionState.setLoaded(true);
+                loadTracker.present(sessionId);
                 onActivated(sessionId);
                 publishAuthorityState();
+                protocol.publishActiveCanonicalState();
+                if (presentationHandoff) {
+                    await presentationHandoff.committed();
+                    presentationHandoff.finish();
+                }
                 setRenderSurfaceFpsState(documentRef, true);
                 await boundsSync.sync({ force: true });
                 const shown = await syncNativeVisibility();
@@ -210,6 +229,7 @@ export function createRenderSurfaceActivationHandler({
                 }
                 return true;
             } finally {
+                presentationHandoff?.finish();
                 sessionState.clearActivatingSessionId(sessionId);
             }
         });

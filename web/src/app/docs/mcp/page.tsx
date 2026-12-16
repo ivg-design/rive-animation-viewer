@@ -108,7 +108,7 @@ export default function McpIntegration() {
           <tr><td><code>rav_media_status</code></td><td>Read capture, encoding, verification, warnings, resolved settings, and output details</td></tr>
           <tr><td><code>rav_media_cancel</code></td><td>Cancel an active media job and clean that job&apos;s temporary capture</td></tr>
           <tr><td><code>rav_step_frames</code></td><td>Advance and draw an exact number of frames while not recording</td></tr>
-          <tr><td><code>rav_pointer</code></td><td>Send normalized mouse down, move, up, or exit input to the live canvas</td></tr>
+          <tr><td><code>rav_pointer</code></td><td>Send normalized mouse down, move, up, or exit input. Set <code>button</code> to 0 for primary, 1 for middle, or 2 for secondary. Set <code>buttons</code> separately for the held-button bitmask.</td></tr>
           <tr><td><code>rav_open_isolated_playback</code></td><td>Open playback in an isolated surface</td></tr>
           <tr><td><code>rav_export_demo</code></td><td>Export standalone HTML demo (programmatic, no dialog)</td></tr>
           <tr><td><code>rav_export_demo_visual</code></td><td>Visibly orchestrate the export dialog (selection, package, snippet mode) and save &mdash; for screen recordings or non-default selections</td></tr>
@@ -162,8 +162,9 @@ export default function McpIntegration() {
 
       <h2>Script Access</h2>
       <p>
-        By default, MCP can read state and drive safe control operations. Enable
-        <strong> Script Access</strong> in the MCP Setup dialog to unlock <code>rav_eval</code>,
+        Connected local MCP clients can control playback and ViewModels, read the console,
+        and read or replace the editor draft. Enable <strong>Script Access</strong> in the
+        MCP Setup dialog to run JavaScript or apply the draft through <code>rav_eval</code>,{" "}
         <code>rav_console_exec</code>, and <code>rav_apply_code</code>.
       </p>
       <p>

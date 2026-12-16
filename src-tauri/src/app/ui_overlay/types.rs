@@ -195,9 +195,6 @@ impl UiOverlayActionRequest {
             ("settings", "canvas-width" | "canvas-height") => {
                 is_integer_string_in_range(&self.value, 1, 8192)
             }
-            ("settings", "canvas-width-draft" | "canvas-height-draft") => {
-                is_empty_or_integer_string_in_range(&self.value, 1, 8192)
-            }
             ("about", "close") => self.value.is_null(),
             ("about", "open-link") => is_bounded_text(&self.value, 2048),
             ("about", "copy-machine-id") => self.value.is_null(),

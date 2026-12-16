@@ -56,6 +56,11 @@ export default function Configuration() {
 
       <h2>Runtime Version</h2>
       <p>
+        RAV 2.5.10 targets <strong>Canvas and WebGL2 2.59.0</strong>, whose untagged
+        C++ revision <code>d3761b102225</code> supports file format 7.6.
+        Threaded WebGL2, WebGPU, and the C++ canary have separate host and availability requirements.
+      </p>
+      <p>
         RAV defaults to <strong>Latest (auto)</strong> and resolves the current npm runtime
         before playback. If version discovery is unavailable, 2.39.2 is the fallback.
         Web 2.40.0 / runtime-v0.1.271 can double-offset nested, data-bound images in both
@@ -65,6 +70,30 @@ export default function Configuration() {
         You can choose one of the concrete versions or <strong>Custom</strong> for a manual semver
         pin. Explicit global and per-file selections remain persisted and are embedded as the
         resolved concrete runtime version in exports.
+      </p>
+      <p>
+        Full file inspection and desktop analysis reports retain authored runtime values,
+        stable object and resource references, and static or animated font usage.
+        These inspection fields describe the file; they do not add initialization
+        parameters or callable scripting APIs.
+      </p>
+      <p>
+        Web 2.59.0 supports authored secondary-button filters. MCP clients can
+        include the changed <code>button</code> in a live or scheduled mouse event.
+        Regular text selection has no public Web controller in these packages.
+        Editable TextInput uses the runtime&apos;s existing keyboard and focus handling.
+      </p>
+      <p>
+        WebGL2 passes the mask and authored additiveness checks. Five Canvas2D
+        fixture checks differ for alpha/inverted layer masks and intermediate
+        authored additive amounts.
+      </p>
+      <p>
+        In signed Web 2.59.0 browser tests, both renderers passed the scripted
+        Transition blend. WebGL2 also passed green modulation and the half-opacity
+        color draw over an opaque background in direct and shared contexts.
+        Canvas2D preserved opacity but did not apply nonidentity renderer color
+        on the signed fixture.
       </p>
 
       <h2>Layout</h2>

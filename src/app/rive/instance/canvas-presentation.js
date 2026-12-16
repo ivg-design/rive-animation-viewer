@@ -1,5 +1,4 @@
 import {
-    buildCenteredCanvasScrollOffsets,
     buildResolvedCanvasPixelSize,
     normalizeCanvasSizingState,
 } from '../../core/canvas-sizing.js';
@@ -21,25 +20,16 @@ export function createInstanceCanvasPresentationController({
         canvas.style.height = isFixed ? `${sizingState.height}px` : '';
     }
 
-    function scheduleViewportAlignment(container, resolvedCanvasSize) {
+    function scheduleViewportAlignment(container) {
         if (!container) return;
         const scheduler = typeof windowRef.requestAnimationFrame === 'function'
             ? windowRef.requestAnimationFrame.bind(windowRef)
             : (callback) => callback();
         scheduler(() => {
-            if (!resolvedCanvasSize?.fixed) {
-                container.scrollLeft = 0;
-                container.scrollTop = 0;
-                return;
-            }
-            const offsets = buildCenteredCanvasScrollOffsets({
-                containerWidth: container.clientWidth,
-                containerHeight: container.clientHeight,
-                contentWidth: resolvedCanvasSize.width,
-                contentHeight: resolvedCanvasSize.height,
-            });
-            container.scrollLeft = offsets.left;
-            container.scrollTop = offsets.top;
+            // CSS auto margins center canvases that fit. On overflow, show
+            // authored top-left content instead of displacing the viewport.
+            container.scrollLeft = 0;
+            container.scrollTop = 0;
         });
     }
 
@@ -62,7 +52,7 @@ export function createInstanceCanvasPresentationController({
             height: resolved.height,
             mode: resolved.fixed ? 'fixed' : 'auto',
         });
-        scheduleViewportAlignment(container, resolved);
+        scheduleViewportAlignment(container);
     }
 
     return {

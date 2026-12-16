@@ -1,13 +1,12 @@
 {
   "version": "1.1",
-  "generatedAt": "2026-10-01",
+  "generatedAt": "2026-12-10",
   "project": "RAV",
   "canonical": "https://forge.mograph.life/apps/rav/",
   "releaseStatus": {
-    "version": "2.5.9",
-    "status": "public",
-    "public": true,
-    "note": "RAV 2.5.9 is the current public release. Saved standalone demos embed the matching runtime WASM and play without network access; every exportable ViewModel control is selected by default (Changed Only is removed), and an explicit subset or Clear is remembered per file, artboard and ViewModel across renderer switches. Live recordings apply mouse and ViewModel input at its recorded time, so interaction stays in real time and smooth even when capture lags. MCP commands keep responding while RAV is minimized on macOS, a never-settling playback rav_eval no longer blocks later commands, the standalone Node MCP server starts again, file inspection and analysis reports are updated, and TLS, analysis-sidecar and website dependencies carry security updates. 2.5.8 fixed the Machine ID on Windows."
+    "sourceVersion": "2.5.10",
+    "publicReleaseAuthority": "https://github.com/ivg-design/rive-animation-viewer/releases/latest",
+    "note": "RAV 2.5.10 source documentation. Resolve current availability from GitHub Releases. Compatibility target: Canvas and WebGL2 2.59.0, C++ commit d3761b102225 (untagged), file format 7.6. The bundled parser is 2.5.17, with rfa 0.3.1 for analysis reports."
   },
   "entities": [
     {
