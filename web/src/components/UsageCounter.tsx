@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { asset } from "@/lib/config";
+import { basePath } from "@/lib/config";
 
 const REFRESH_MS = 60_000;
 
@@ -41,11 +41,14 @@ export default function UsageCounter() {
     let disposed = false;
     let hasValue = false;
     let requestSequence = 0;
+    const { pathname } = window.location;
+    const isMountedAtBasePath = pathname === basePath || pathname.startsWith(`${basePath}/`);
+    const statsUrl = isMountedAtBasePath ? `${basePath}/api/stats` : "/api/stats";
 
     async function refresh() {
       const request = ++requestSequence;
       try {
-        const response = await fetch(asset("/api/stats"), { cache: "no-store" });
+        const response = await fetch(statsUrl, { cache: "no-store" });
         if (!response.ok) throw new Error(`stats endpoint returned ${response.status}`);
         const value = await response.json();
         if (request !== requestSequence || disposed) return;
