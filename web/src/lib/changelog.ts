@@ -8,19 +8,21 @@ export interface ChangelogEntry {
   changed: string[];
   performance: string[];
   fixed: string[];
+  security: string[];
   validation: string[];
   removed: string[];
   documentation: string[];
   knownLimits: string[];
 }
 
-type SectionKey = 'added' | 'changed' | 'performance' | 'fixed' | 'validation' | 'removed' | 'documentation' | 'knownLimits';
+type SectionKey = 'added' | 'changed' | 'performance' | 'fixed' | 'security' | 'validation' | 'removed' | 'documentation' | 'knownLimits';
 
 const SECTION_KEYS: Record<string, SectionKey> = {
   Added: 'added',
   Changed: 'changed',
   Performance: 'performance',
   Fixed: 'fixed',
+  Security: 'security',
   Validation: 'validation',
   Removed: 'removed',
   Documentation: 'documentation',
@@ -52,6 +54,7 @@ export function parseChangelog(): ChangelogEntry[] {
         changed: [],
         performance: [],
         fixed: [],
+        security: [],
         validation: [],
         removed: [],
         documentation: [],

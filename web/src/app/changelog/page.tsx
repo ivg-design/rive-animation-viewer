@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronLeft, Sparkles, Bug, Wrench, ShieldCheck, Gauge, Trash2, BookOpen, AlertTriangle } from "lucide-react";
+import { ChevronLeft, Sparkles, Bug, Wrench, Shield, ShieldCheck, Gauge, Trash2, BookOpen, AlertTriangle } from "lucide-react";
 import { asset } from "@/lib/config";
 import { parseChangelog } from "@/lib/changelog";
 import { getLatestRelease } from "@/lib/github";
@@ -129,6 +129,7 @@ export default async function ChangelogPage() {
                   || entry.fixed.length > 0
                   || entry.changed.length > 0
                   || entry.performance.length > 0
+                  || entry.security.length > 0
                   || entry.validation.length > 0
                   || entry.removed.length > 0
                   || entry.documentation.length > 0
@@ -178,6 +179,7 @@ export default async function ChangelogPage() {
                         <CategorySection icon={Wrench} title="Changed" items={entry.changed} color="text-amber-400" />
                         <CategorySection icon={Gauge} title="Performance" items={entry.performance} color="text-violet-400" />
                         <CategorySection icon={Bug} title="Fixed" items={entry.fixed} color="text-blue-400" />
+                        <CategorySection icon={Shield} title="Security" items={entry.security} color="text-emerald-400" />
                         <CategorySection icon={ShieldCheck} title="Validation" items={entry.validation} color="text-cyan-400" />
                         <CategorySection icon={Trash2} title="Removed" items={entry.removed} color="text-rose-400" />
                         <CategorySection icon={BookOpen} title="Documentation" items={entry.documentation} color="text-sky-400" />
