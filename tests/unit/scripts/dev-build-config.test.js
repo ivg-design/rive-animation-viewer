@@ -15,14 +15,13 @@ describe('isolated next-version DEV build', () => {
         const versionBump = read('scripts/bump-version.mjs');
         const versionCheck = read('scripts/check-release-version.mjs');
 
-        expect(pkg.version).toBe('2.5.10');
+        expect(pkg.version).toMatch(/^\d+\.\d+\.\d+$/);
         expect(production.version).toBe(pkg.version);
         const productionParts = pkg.version.split('.').map(Number);
         const devParts = dev.version.split('.').map(Number);
-        expect(devParts.join('.')).toBe('2.5.11');
-        expect(devParts.some((part, index) => part !== productionParts[index])).toBe(true);
-        expect(dev.productName).toBe('RAV 2.5.11 DEV');
-        expect(dev.mainBinaryName).toBe('rav-2.5.11-dev');
+        expect(devParts).toEqual([productionParts[0], productionParts[1], productionParts[2] + 1]);
+        expect(dev.productName).toBe(`RAV ${dev.version} DEV`);
+        expect(dev.mainBinaryName).toBe(`rav-${dev.version}-dev`);
         expect(versionBump).toContain("bumpVersion(newVersion, 'patch')");
         expect(versionCheck).toContain('must be newer than production');
         expect(dev.identifier).toBe('app.rive.animation.viewer.flicker-test');

@@ -56,8 +56,8 @@ export default function Configuration() {
 
       <h2>Runtime Version</h2>
       <p>
-        RAV 2.5.10 targets <strong>Canvas and WebGL2 2.59.0</strong>, whose untagged
-        C++ revision <code>d3761b102225</code> supports file format 7.6.
+        RAV 2.5.11 targets <strong>Canvas and WebGL2 2.61.0</strong>, whose untagged
+        C++ revision <code>68fb9d79c264</code> supports file format 7.6.
         Threaded WebGL2, WebGPU, and the C++ canary have separate host and availability requirements.
       </p>
       <p>
@@ -72,28 +72,33 @@ export default function Configuration() {
         resolved concrete runtime version in exports.
       </p>
       <p>
-        Full file inspection and desktop analysis reports retain authored runtime values,
-        stable object and resource references, and static or animated font usage.
-        These inspection fields describe the file; they do not add initialization
-        parameters or callable scripting APIs.
+        Full inspection and analysis reports show which drawable owns a drawing
+        pass. An inherited pass follows its parent. An explicit zero selects pass
+        zero. A scope keeps a group’s passes local. Animation and data binding
+        can change the order during playback.
       </p>
       <p>
-        Web 2.59.0 supports authored secondary-button filters. MCP clients can
+        To compare a report with live behavior, pin <strong>2.61.0</strong>,
+        play the same artboard and test the overlapping area. The report
+        preserves authored numbers even outside the playback range of −16 to 15.
+        Existing controls still use the file’s ViewModel properties.
+      </p>
+      <p>
+        RAV leaves script fetch, Rive Cloud and XR disabled by default.
+        Loading an XR scene in the viewer gives a flat preview. It does
+        not start a headset session.
+      </p>
+      <p>
+        Web 2.61.0 supports authored secondary-button filters. MCP clients can
         include the changed <code>button</code> in a live or scheduled mouse event.
         Regular text selection has no public Web controller in these packages.
         Editable TextInput uses the runtime&apos;s existing keyboard and focus handling.
       </p>
       <p>
-        WebGL2 passes the mask and authored additiveness checks. Five Canvas2D
-        fixture checks differ for alpha/inverted layer masks and intermediate
-        authored additive amounts.
-      </p>
-      <p>
-        In signed Web 2.59.0 browser tests, both renderers passed the scripted
-        Transition blend. WebGL2 also passed green modulation and the half-opacity
-        color draw over an opaque background in direct and shared contexts.
-        Canvas2D preserved opacity but did not apply nonidentity renderer color
-        on the signed fixture.
+        Earlier tests on Web 2.59.0 found differences between Canvas and
+        WebGL2 for layer masks, intermediate additive amounts and scripted
+        color modulation. Compare both renderers with your own file when
+        those effects matter.
       </p>
 
       <h2>Layout</h2>

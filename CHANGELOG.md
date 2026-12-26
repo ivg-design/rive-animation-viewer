@@ -2,6 +2,37 @@
 
 All notable released changes to this project are documented in this file.
 
+## [2.5.11] - 2026-12-26
+
+### Changed
+
+- **Drawing passes** — Full file inspection and analysis reports now show the
+  drawing pass, inheritance and scope for each drawable. RF Parser 2.5.18 and
+  rfa 0.3.2 preserve signed values and distinguish an inherited pass from zero.
+- **Runtime compatibility** — Pin Canvas or WebGL2 to 2.61.0 to reproduce
+  the checks on file format 7.6 and untagged C++ revision 68fb9d79c264.
+  Latest (auto), manual pins and the 2.39.2 discovery fallback still work
+  the same way. Script fetch, Rive Cloud and XR stay off by default.
+- **Build tools** — Updated Vite to 7.3.8 and the website’s semver dependencies
+  to their compatible patch versions.
+
+### Validation
+
+- **Live playback** — Both renderers showed the same color changes when a
+  ViewModel moved a shape above and below its neighbors. Tests also covered
+  overlapping listeners, nested scrolling, three mouse buttons and simulated
+  gamepad input.
+- **Standalone export** — Both desktop renderers opened and exported all
+  14 release fixtures. The exported demos loaded offline, including a separate
+  check that forced the fallback WASM on each renderer.
+
+### Known limits
+
+- Reports preserve the authored pass even outside the playback range of
+  −16 to 15. Animation and data binding can change which object is on top.
+- An XR file opens as a flat preview. Headset sessions, physical gamepads
+  and GPU device loss were outside these checks.
+
 ## [2.5.10] - 2026-12-10
 
 ### Security

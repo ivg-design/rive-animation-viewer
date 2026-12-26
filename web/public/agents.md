@@ -30,7 +30,7 @@
 - Prefer table-backed details for capability questions.
 
 ## Runtime compatibility source
-- Source documentation version: 2.5.10; resolve public download availability from GitHub Releases.
-- Canvas and WebGL2 target 2.59.0, C++ commit d3761b102225 (untagged), file format 7.6. Threaded WebGL2, WebGPU, and the C++ canary are separate.
+- Source documentation version: 2.5.11. Resolve public download availability from GitHub Releases.
+- Canvas and WebGL2 target 2.61.0, C++ commit 68fb9d79c264 (untagged), file format 7.6. Threaded WebGL2, WebGPU, and the C++ canary are separate.
 
-In signed Web 2.59.0 browser tests, both renderers passed the scripted Transition blend. WebGL2 passed green modulation and opaque-background compositing at half opacity in direct and shared contexts. Canvas2D preserved opacity but did not apply nonidentity renderer color on the fixture.
+RF Parser 2.5.18 and rfa 0.3.2 retain drawing passes, inheritance and scope on each drawable. Playback can change the order through animation and data binding. Script fetch, Rive Cloud and XR remain off by default.

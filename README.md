@@ -6,9 +6,14 @@ For media export and recording, see [Media export and recording](Documentation/M
 
 ## Release
 
-- Prepared release candidate: `2.5.10` (source version; GitHub Releases determines public availability).
+- Prepared release candidate: `2.5.11` (26 December 2026).
 - Current public release: [GitHub Releases](https://github.com/ivg-design/rive-animation-viewer/releases/latest).
 - macOS downloads and updater apps are Developer ID signed, notarized, and stapled; updater payloads retain their separate update signatures.
+
+Full inspection and analysis reports now show each drawable’s authored drawing pass,
+including inherited values and scope. A value of zero sets an explicit pass.
+Animation and data binding can change the order during playback. Pin Canvas or
+WebGL2 to 2.61.0 to reproduce the compatibility checks.
 
 ## Regression Gates
 
@@ -40,7 +45,7 @@ The browser remains a fallback only when no desktop RAV peer is present.
 - **File Loading**: Open button plus drag/drop file loading for `.riv` files
 - **Desktop Open With**: Double-click / open-with / single-instance handoff for `.riv` files
 - **Runtime Selection**: Toggle between Canvas and WebGL2 renderers
-- **Runtime Compatibility**: Canvas and WebGL2 2.59.0, C++ commit d3761b102225 (untagged), file format 7.6. Optional threaded WebGL2 and the C++ canary have separate requirements
+- **Runtime Compatibility**: Canvas and WebGL2 2.61.0, C++ commit 68fb9d79c264 (untagged), file format 7.6. Optional threaded WebGL2 and the C++ canary have separate requirements
 - **Runtime Version Selection**: Pick runtime semver (`Latest (auto)`, the latest 4 concrete versions, or `Custom`) from Settings
 - **Layout Options**: Fit and alignment are surfaced directly in the main toolbar next to playback controls
 - **Background Color**: Color picker with `No BG` reset for transparent canvas backgrounds

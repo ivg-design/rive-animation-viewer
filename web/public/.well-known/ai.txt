@@ -1,7 +1,7 @@
 # AI Access Policy - RAV
 
 canonical: https://forge.mograph.life/apps/rav/
-updated: 2026-12-10
+updated: 2026-12-26
 owner: IVG Design
 
 This site permits crawling and indexing for search and assistant retrieval.
