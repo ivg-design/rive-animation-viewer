@@ -38,7 +38,7 @@ function CategorySection({
         {items.map((item, index) => (
           <li key={index} className="flex items-start gap-3 text-sm text-[var(--text-dim)]">
             <span className={`mt-1.5 w-1.5 h-1.5 rounded-full flex-shrink-0 ${color.replace('text-', 'bg-')}`} />
-            <span>{item}</span>
+            <span className="[overflow-wrap:anywhere]">{item}</span>
           </li>
         ))}
       </ul>
